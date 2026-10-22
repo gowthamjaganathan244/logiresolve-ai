@@ -1,0 +1,172 @@
+/* ================= Next.js migration additions =================
+ * Only what the migration needs on top of the prototype's styles. Uses the same tokens.
+ * Links (<a>) replace the prototype's <button data-go> navigation, so they keep the button look.
+ */
+a.c-link {
+  display: inline-flex;
+  align-items: center;
+}
+a.btn,
+a.rail-link,
+a.chipbtn,
+a.link {
+  text-decoration: none;
+}
+a.chipbtn {
+  display: inline-block;
+}
+/* <button> does not inherit the body's letter-spacing; anchors do. Match the prototype's button metrics. */
+a.c-link,
+a.rail-link,
+.crumbs a,
+a.chipbtn,
+a.link,
+.demo-menu a.m {
+  letter-spacing: normal;
+}
+.crumbs a {
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 6px;
+}
+.crumbs a:hover {
+  color: var(--ink);
+}
+.demo-menu a.m {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+  color: var(--ink);
+}
+.demo-menu a.m:hover {
+  background: var(--neutral-soft);
+}
+.demo-menu a.m code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* simulated knowledge-base retrieval and guardrail results in the assistant */
+.kb-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kb-list li {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.kb-list .policy-src {
+  margin-top: 2px;
+}
+.guard {
+  border-color: var(--bad);
+}
+.guard .sec-h {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.verify {
+  display: grid;
+  grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+  margin-top: 10px;
+}
+.verify .faint {
+  font-size: 12px;
+}
+@media (max-width: 420px) {
+  .verify {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* contact history in the agent workspace */
+.ch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ch-list li {
+  font-size: 12.5px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+}
+.ch-list .meta {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* scan status of evidence attachments */
+.scan {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: 999px;
+  margin-left: 6px;
+}
+.scan.PENDING_SCAN {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.scan.CLEAN {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.scan.INFECTED {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+/* analytics filters reuse .filters; give them their own column count */
+.an-filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto !important;
+}
+@media (max-width: 600px) {
+  .an-filters {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+.an-wide {
+  grid-column: 1/-1;
+}
+.bar-legend {
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.bar-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--accent);
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.bar-legend i.dim {
+  opacity: 0.35;
+}

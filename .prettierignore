@@ -1,0 +1,10 @@
+.next
+node_modules
+reference
+playwright-report
+test-results
+package-lock.json
+src/styles/tokens.css
+src/styles/prototype.css
+docs
+*.md

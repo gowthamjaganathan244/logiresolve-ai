@@ -1,0 +1,57 @@
+/* Design tokens migrated verbatim from the LogiResolve AI prototype (light, dark, manual theme override, premium pass). */
+:root{
+  --bg:#F1F1F6; --surface:#FFFFFF; --surface-2:#F7F8FB; --line:#DFE3EC; --line-strong:#C8D0DD;
+  --ink:#0E1726; --ink-2:#2A3546; --muted:#4F5A6A; --faint:#677283; --accent-text:#0A5DB8;
+  --accent:#0C6FD8; --accent-ink:#FFFFFF; --accent-soft:#E4F0FC; --accent-line:#BBD7F5;
+  --brand:#0C6FD8; --ai:#30A3DF; --btn:#0C6FD8; --ai-soft:#E2F3FB; --ai-ink:#0A6A98;
+  --ok:#137148; --ok-soft:#E5F5EC; --warn:#9A4A06; --warn-soft:#FEF2E0; --warn-line:#F6D3A4;
+  --bad:#B42318; --bad-soft:#FDECEA; --info:#1D5FA8; --info-soft:#E7F1FC; --neutral-soft:#EEF1F5;
+  --rail:#04162B; --rail-2:#0A2747; --rail-ink:#BCCDE4; --rail-ink-strong:#FFFFFF; --rail-line:#123056;
+  --shadow:0 1px 2px rgba(14,23,38,.05),0 4px 14px rgba(14,23,38,.05);
+  --shadow-lg:0 12px 40px rgba(14,23,38,.14);
+  --focus:0 0 0 3px rgba(12,111,216,.32);
+  --font:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --glass:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.8); --glass-line:rgba(255,255,255,.75); --glass-edge:rgba(20,36,70,.09); --glass-hi:rgba(255,255,255,.95);
+  --sheen:rgba(255,255,255,.55); --spec:rgba(255,255,255,.7); --blob1:rgba(12,111,216,.20); --blob2:rgba(48,163,223,.22); --blob3:rgba(110,130,230,.10);
+  --r:18px; --r-sm:12px; --ease:cubic-bezier(.2,.7,.2,1); --t:200ms;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#02080F; --surface:#07111D; --surface-2:#050D17; --line:#10213A; --line-strong:#1A3050;
+  --ink:#E8EDF5; --ink-2:#C9D2E0; --muted:#97A3B6; --faint:#7F8BA0; --accent-text:#5CC0EE;
+  --accent:#30A3DF; --accent-ink:#FFFFFF; --accent-soft:#071E35; --accent-line:#0F3A63;
+  --brand:#0C6FD8; --ai:#30A3DF; --btn:#0C6FD8; --ai-soft:#06202F; --ai-ink:#5CC0EE;
+  --ok:#5CCB91; --ok-soft:#10291D; --warn:#F2B36A; --warn-soft:#2E2010; --warn-line:#5B3D17;
+  --bad:#F38B80; --bad-soft:#331513; --info:#79B3F2; --info-soft:#102238; --neutral-soft:#1A2333;
+  --rail:#010610; --rail-2:#071A30; --rail-ink:#A9BDD6; --rail-ink-strong:#FFFFFF; --rail-line:#0C2440;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25); --shadow-lg:0 12px 40px rgba(0,0,0,.5);
+  --glass:rgba(9,22,38,.5); --glass-strong:rgba(4,13,24,.8); --glass-line:rgba(255,255,255,.09); --glass-edge:rgba(0,0,0,.45); --glass-hi:rgba(255,255,255,.12);
+  --sheen:rgba(255,255,255,.07); --spec:rgba(160,185,255,.16); --blob1:rgba(12,111,216,.28); --blob2:rgba(48,163,223,.16); --blob3:rgba(40,70,170,.12);
+  --focus:0 0 0 3px rgba(48,163,223,.45); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#02080F; --surface:#07111D; --surface-2:#050D17; --line:#10213A; --line-strong:#1A3050;
+  --ink:#E8EDF5; --ink-2:#C9D2E0; --muted:#97A3B6; --faint:#7F8BA0; --accent-text:#5CC0EE;
+  --accent:#30A3DF; --accent-ink:#FFFFFF; --accent-soft:#071E35; --accent-line:#0F3A63;
+  --brand:#0C6FD8; --ai:#30A3DF; --btn:#0C6FD8; --ai-soft:#06202F; --ai-ink:#5CC0EE;
+  --ok:#5CCB91; --ok-soft:#10291D; --warn:#F2B36A; --warn-soft:#2E2010; --warn-line:#5B3D17;
+  --bad:#F38B80; --bad-soft:#331513; --info:#79B3F2; --info-soft:#102238; --neutral-soft:#1A2333;
+  --rail:#010610; --rail-2:#071A30; --rail-ink:#A9BDD6; --rail-ink-strong:#FFFFFF; --rail-line:#0C2440;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25); --shadow-lg:0 12px 40px rgba(0,0,0,.5);
+  --glass:rgba(9,22,38,.5); --glass-strong:rgba(4,13,24,.8); --glass-line:rgba(255,255,255,.09); --glass-edge:rgba(0,0,0,.45); --glass-hi:rgba(255,255,255,.12);
+  --sheen:rgba(255,255,255,.07); --spec:rgba(160,185,255,.16); --blob1:rgba(12,111,216,.28); --blob2:rgba(48,163,223,.16); --blob3:rgba(40,70,170,.12);
+  --focus:0 0 0 3px rgba(48,163,223,.45); color-scheme:dark}
+
+/* Premium pass tokens */
+:root{
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI Variable Text",system-ui,sans-serif;
+  --display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI Variable Display",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Geist Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.32,.72,0,1); --spring:cubic-bezier(.34,1.4,.64,1); --t:220ms; --r:20px;
+  --fill:rgba(118,118,128,.10); --fill-2:rgba(118,118,128,.17); --thumb:#FFFFFF; --sep:rgba(60,60,67,.12);
+  --shadow:0 .5px 1px rgba(10,20,40,.04),0 2px 6px rgba(10,20,40,.04),0 14px 34px rgba(10,20,40,.06);
+  --shadow-lg:0 2px 8px rgba(10,20,40,.06),0 28px 64px rgba(10,20,40,.18);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fill:rgba(118,138,168,.16); --fill-2:rgba(118,138,168,.26); --thumb:#1A2B42; --sep:rgba(150,180,220,.12);
+  --shadow:0 .5px 1px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35); --shadow-lg:0 30px 70px rgba(0,0,0,.6)}}
+:root[data-theme="dark"]{--fill:rgba(118,138,168,.16); --fill-2:rgba(118,138,168,.26); --thumb:#1A2B42; --sep:rgba(150,180,220,.12);
+  --shadow:0 .5px 1px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35); --shadow-lg:0 30px 70px rgba(0,0,0,.6)}
