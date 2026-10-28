@@ -79,10 +79,11 @@ Source: `LogiResolve AI (2).html` (2,776 lines; ~730 lines CSS, ~2,040 lines JS)
 | API | Registry, Zod validation, envelope, CSRF, request IDs, idempotency, timeouts | Done | unit |
 | Security | Server-side route guards, API permission checks, privacy views, masked data, CSP and security headers | Done | unit + e2e |
 | Live mode | `LiveBackend` forwarding to API Gateway, NOT_CONFIGURED/UNAUTHENTICATED without fallback | Contract only | Not run against AWS |
-| Live mode | Cognito sign-in routes and token verification | Not started | Roadmap step 1 |
+| Live mode | Cognito sign-in routes (Next.js `/auth/*`) | Not started | Roadmap step 1 |
+| AWS dev slice | CDK stack `logiresolve-dev`: Cognito, DynamoDB core table (GSI1–5), REST API, Lambdas for health, shipment lookup, tracking events, case refs, createInvestigation | Built and tested locally; **not deployed** | `backend/` — see backend/README.md |
 | Live mode | Connect Streams (CCP) embedding | Not started | Roadmap step 11 |
 | AWS | AgentCore, Connect, S3, identity, EventBridge, observability contracts | Contract only | `src/lib/aws/*` |
-| Infra | CDK/Terraform stacks | Not started | Roadmap step 0 |
+| Infra | CDK app for the dev slice | Built, synthesises cleanly with cdk-nag | Other stacks (edge, AI, contact centre) not started |
 
 ## 3. Intentional changes from the prototype
 

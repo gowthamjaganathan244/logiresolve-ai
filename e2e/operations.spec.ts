@@ -115,6 +115,8 @@ test('agent workspace: accept, hold, resume, end, wrap-up; transfer; callback', 
   await page.getByRole('dialog').getByRole('radio', { name: 'Claims team' }).check();
   await page.getByRole('dialog').getByRole('button', { name: 'Request transfer' }).click();
   await expect(page.locator('.notice.ok')).toContainText('Transfer of CT-7784 to Claims team recorded in demo mode');
+  // Wait for the queue to refetch without the transferred chat before selecting the next contact.
+  await expect(page.locator('.q-item', { hasText: 'Sophie Nguyen' })).toHaveCount(0);
 
   await page.locator('.q-item', { hasText: 'Ruby Walsh' }).click();
   await page.getByRole('button', { name: 'Accept call' }).click();

@@ -15,6 +15,20 @@ All results below were produced by actually running the commands; nothing is est
 | Responsive (390, 768, 1024, 1440 px × light/dark) | part of e2e | **Pass** — no horizontal page scroll on any of the 10 pages; screenshots saved per run under `test-results/` |
 | Console and hydration errors | part of e2e (`routes.spec.ts`) | **Pass** — none on any route (expected 404 network logs for not-found lookups are excluded) |
 
+## Backend dev slice (`backend/`, 27 Oct 2026)
+
+| Check | Command | Result |
+|---|---|---|
+| TypeScript | `cd backend && npm run typecheck` | **Pass** |
+| CDK synth + cdk-nag AwsSolutions | `npm run synth` | **Pass** — 51 resources; remaining findings acknowledged with reasons in `lib/dev-stack.ts` |
+| Infrastructure assertions | `npm test` (`test/infra.test.ts`) | **Pass** — 17 tests (names, region, keys/GSIs, least privilege, logging, cost guard rails) |
+| DynamoDB command shapes | `npm test` (`test/dynamo-repository.test.ts`) | **Pass** — 9 tests (transaction conditions, idempotency replay, counter, seed data) |
+| Contract suite vs Lambda handlers (in-memory store) | `npm test` (`test/contract/local.test.ts`) | **Pass** — 16 tests |
+| Contract suite vs deployed AWS | `npm run test:contract` | **Not run** — skipped: no AWS credentials on this machine, stack not deployed |
+| `cdk diff` | `npm run diff` | **Not run** — "Unable to resolve AWS account" (no credentials) |
+| Frontend live mode vs local backend | `next dev` (live) → `npm run local-api` | **Pass** — tracking page rendered from backend handlers, no console errors; found and fixed two live-adapter bugs (anonymous requests sent `Bearer undefined`; error messages read from the wrong field) and made live mode use the real clock |
+| Root project after changes | typecheck, lint, Prettier, `npm test` (82), `npm run build`, Playwright (63) | **Pass** (one Playwright race in the agent test fixed by waiting for the queue refresh) |
+
 ## Issues found and fixed during testing
 
 | Found by | Issue | Fix |

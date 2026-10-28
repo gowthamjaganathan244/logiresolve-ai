@@ -83,6 +83,7 @@ value never marks an integration as connected; only a passing health check would
 | Document | Contents |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Structure, data flow, demo vs live, security model, design decisions |
+| [docs/BACKEND_BLUEPRINT.md](docs/BACKEND_BLUEPRINT.md) | Full system architecture, AWS connectivity plan, what the backend must implement and what it needs |
 | [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) | Every endpoint, request/response, errors, idempotency |
 | [docs/DEMO_DATA_CATALOG.md](docs/DEMO_DATA_CATALOG.md) | Demo shipments, cases, contacts and scenarios |
 | [docs/AWS_INTEGRATION_REQUIREMENTS.md](docs/AWS_INTEGRATION_REQUIREMENTS.md) | What to create, configure and supply in AWS |
@@ -90,6 +91,7 @@ value never marks an integration as connected; only a passing health check would
 | [docs/PROJECT_INFORMATION_NEEDED.md](docs/PROJECT_INFORMATION_NEEDED.md) | Business, operational and content decisions still needed |
 | [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) | Migration inventory and feature tracker |
 | [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) | Latest type check, lint, test and build results |
+| [backend/README.md](backend/README.md) | AWS dev slice (CDK): what it creates, how to deploy, seed and run contract tests |
 
 ## Tech stack
 

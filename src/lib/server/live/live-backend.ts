@@ -37,18 +37,27 @@ export class LiveBackend implements Backend {
         cache: 'no-store',
         headers: {
           'content-type': 'application/json',
-          authorization: `Bearer ${ctx.accessToken}`,
+          // Anonymous (public tracking) requests send no Authorization header; the API rejects malformed tokens.
+          ...(ctx.accessToken ? { authorization: `Bearer ${ctx.accessToken}` } : {}),
           'x-request-id': ctx.requestId,
           ...(ctx.idempotencyKey ? { 'idempotency-key': ctx.idempotencyKey } : {}),
         },
         body: def.method === 'GET' ? undefined : JSON.stringify(rest),
       });
-      const body = (await res.json().catch(() => ({}))) as { message?: string; data?: unknown };
-      if (!res.ok)
+      // The AWS API returns the same envelope as /api/v1: { ok, data, meta } or { ok:false, error:{ code, message, fields } }.
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        data?: unknown;
+        error?: { code?: string; message?: string; fields?: Record<string, string> };
+      };
+      if (!res.ok) {
+        const message = body.error?.message ?? body.message;
         throw new ApiFailure(
           codeForStatus(res.status),
-          typeof body.message === 'string' ? body.message.slice(0, 300) : `Request failed (${res.status}).`,
+          typeof message === 'string' ? message.slice(0, 300) : `Request failed (${res.status}).`,
+          body.error?.fields,
         );
+      }
       return (body.data ?? body) as Responses[N];
     } catch (e) {
       if (e instanceof ApiFailure) throw e;

@@ -8,3 +8,5 @@ src/styles/tokens.css
 src/styles/prototype.css
 docs
 *.md
+backend/cdk.out
+backend/cdk-outputs.json

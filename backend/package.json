@@ -1,0 +1,36 @@
+{
+  "name": "logiresolve-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LogiResolve AI AWS backend (CDK app + Lambda services). First development slice.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --exclude 'test/contract/remote.test.ts'",
+    "test:contract": "AWS_REGION=ap-southeast-2 vitest run test/contract/remote.test.ts",
+    "synth": "AWS_REGION=ap-southeast-2 cdk synth --quiet",
+    "diff": "AWS_REGION=ap-southeast-2 cdk diff logiresolve-dev",
+    "deploy": "AWS_REGION=ap-southeast-2 cdk deploy logiresolve-dev --require-approval broadening --outputs-file cdk-outputs.json",
+    "seed": "AWS_REGION=ap-southeast-2 tsx scripts/seed.ts",
+    "local-api": "tsx scripts/local-api.ts",
+    "destroy": "AWS_REGION=ap-southeast-2 cdk destroy logiresolve-dev"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1150.0",
+    "@aws-sdk/lib-dynamodb": "3.1150.0",
+    "aws-jwt-verify": "5.2.1"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "3.1150.0",
+    "@types/aws-lambda": "8.10.160",
+    "@types/node": "24.19.2",
+    "aws-cdk": "2.1145.0",
+    "aws-cdk-lib": "2.273.0",
+    "aws-sdk-client-mock": "4.1.0",
+    "cdk-nag": "3.0.2",
+    "constructs": "10.8.1",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.0.5"
+  }
+}

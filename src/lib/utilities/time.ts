@@ -16,7 +16,8 @@ export const DEMO_NOW = '2026-10-18T14:41:00+11:00';
 
 type Anchor = { demoMs: number; realMs: number };
 const g = globalThis as unknown as { __lrClockAnchor?: Anchor };
-const isRealClock = () => process.env.NEXT_PUBLIC_DEMO_CLOCK === 'real';
+// Live mode always runs on real time; the fixed demo clock applies to demo mode only.
+const isRealClock = () => process.env.NEXT_PUBLIC_DEMO_CLOCK === 'real' || process.env.NEXT_PUBLIC_APP_MODE === 'live';
 const anchor = (): Anchor => (g.__lrClockAnchor ??= { demoMs: Date.parse(DEMO_NOW), realMs: Date.now() });
 
 export const clock = {
