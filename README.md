@@ -33,7 +33,7 @@ Browser ──HTTPS──► Next.js 16 server (this repo)
 | AWS Lambda | Shipments, events, cases, assistant, staff | Implemented |
 | Amazon DynamoDB (`logiresolve-dev-core`) | Shipments, tracking events, cases, audit | Implemented |
 | Amazon Bedrock AgentCore + Nova Lite + Knowledge Base | AI assistant | Implemented |
-| Amazon Connect, Lex, Polly, carrier feeds, approval workflows, monitoring alarms | — | **Not implemented** (shown as “Not connected” / “Not tracked”) |
+| Amazon Connect, Lex, Polly, carrier feeds, approval workflows, monitoring alarms | — | **Not implemented** (shown as “Not connected”) |
 
 ## Roles
 
