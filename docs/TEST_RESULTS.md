@@ -15,6 +15,61 @@ All results below were produced by actually running the commands; nothing is est
 | Responsive (390, 768, 1024, 1440 px × light/dark) | part of e2e | **Pass** — no horizontal page scroll on any of the 10 pages; screenshots saved per run under `test-results/` |
 | Console and hydration errors | part of e2e (`routes.spec.ts`) | **Pass** — none on any route (expected 404 network logs for not-found lookups are excluded) |
 
+## Final refinement pass (29 Oct 2026, latest)
+
+Local and mock results only. No real AWS or real Cognito tests ran from this machine (no AWS credentials).
+
+| Check | Against | Result |
+|---|---|---|
+| TypeScript, ESLint, Prettier | local code | Pass |
+| Unit tests | local code, mocks | 202/202 (adds list-only staff deployment fallbacks, summary formats, agent summary denial) |
+| Backend + staff Lambda | mocked DynamoDB | 50 pass, 16 skipped (need AWS) |
+| Demo browser tests | local demo build | 72/72 (axe WCAG A/AA, 10 pages × 2 themes; 6 widths × 2 themes; touch targets; theme persistence) |
+| Live browser tests | mock Cognito + mock API | 26/26 (separate customer, agent, lead and admin users; all-groups user with “Continue as”; Python-like list-only staff API; customer isolation; nav, overview, cases, monitoring, analytics, admin, agent workspace, theme, sign-out, phone drawer) |
+| Dev-server console check | `next dev` + mock | 3/3 (no console errors, React warnings or Next.js issues) |
+| Real AWS | deployed API | **Not run** |
+
+## Security audit, theme and responsive pass (29 Oct 2026, later run)
+
+Local and mock results only. No real AWS or real Cognito tests were run from this machine (no AWS credentials).
+
+| Check | Against | Result |
+|---|---|---|
+| TypeScript, ESLint, Prettier | local code | Pass |
+| Unit tests (`npx vitest run`) | local code, mocks | 199/199 pass (adds AI answer checks, staff summary, 56 theme-contrast pairs) |
+| Backend + staff Lambda (`cd backend && npx vitest run`) | mocked DynamoDB | 50 pass, 16 skipped (need AWS) |
+| Live browser tests (`npm run test:e2e:live`) | mock Cognito + mock API | 24/24 pass: separate customer, support, lead and admin users plus the all-groups user; summary denied to agents and customers; every ops nav item, overview figure, case search/preview/detail, monitoring search, analytics, admin evidence, theme switch, sign-out; phone drawer and no sideways scrolling in both themes |
+| Demo browser tests (`npm run build:demo && npx playwright test`) | local demo build | 72/72 pass: axe WCAG A/AA on 10 pages × light/dark; responsive at 320, 390, 430, 768, 1024, 1440 px × light/dark; touch targets; theme persistence |
+| Real AWS (`verify-live.sh`, `npm run test:aws`) | deployed API | **Not run**: needs CloudShell or credentials |
+
+## Live integration with the deployed AWS backend (29 Oct 2026)
+
+Run on macOS, Node.js v22.20.0, Next.js 16.4.2, Chromium (Playwright 1.64.1). No AWS credentials on this machine.
+
+| Check | Against | Command | Result |
+|---|---|---|---|
+| TypeScript, ESLint, Prettier | local code | `npm run typecheck`, `npm run lint`, `npx prettier --check .` | **Pass** |
+| Unit and integration tests | local code + mocks | `npm test` | **Pass**: 124 tests in 9 files (adds SRP vs AWS reference client, Cognito flows vs mock pool, sealed cookies, safe redirects, live mappers, live adapter errors/duplicates/replay, demo customer case requests) |
+| Demo-mode build and browser suite | local code | `npm run build:demo`, `npm run test:e2e` | **Pass**: 17 routes + proxy; 63 browser tests (demo mode unchanged, incl. axe and responsive checks) |
+| Live-mode browser suite | **mock** Cognito + mock API (`e2e/live/mock-aws.mjs`) in a real browser | `npm run test:e2e:live` | **Pass**: 20 tests (re-run 29 Oct after the strict live-mode changes: `/` → `/login`, profile-menu sign-out, real identity, “Not connected” instead of demo data). Covers sign-in; MFA; new password; forgot password; HttpOnly cookies; refresh; sign-out with revocation; tampered cookie; open redirect; CSRF; shipment, timeline and cases; investigation → redelivery → escalation with duplicate prevention; 409; assistant sanitising and verified cases; proposals requiring confirmation; 5xx and timeout; cross-customer isolation; staff MFA with the labelled console; agent restrictions; admin; demo controls hidden; 390px width; axe |
+| Backend CDK slice (superseded) | local code | `cd backend && npm test` | **Pass**: 43 tests, 16 remote skipped (adds the guard that refuses the live table) |
+| Deployed API rejects unauthenticated calls | **real AWS** | `curl …/v1/shipments/AU938472` | **Verified**: 401 `UnauthorizedException` on the shipment, events and case routes; 403 for `/health` (no such route) |
+| Cognito web client capabilities | **real AWS** | Cognito API with a non-existent username | **Verified**: `USER_SRP_AUTH` and `REFRESH_TOKEN_AUTH` enabled; `USER_PASSWORD_AUTH`/`USER_AUTH` not enabled; no client secret; user-existence errors hidden |
+| App in live mode with real config | **real AWS** (Cognito, no account) | live build on :3300 + curl / Playwright | **Verified**: `/login` renders at desktop and 390px with no console errors; `/track/AU938472` redirects to sign-in; BFF returns 401 without a session; SRP `InitiateAuth` and `PASSWORD_VERIFIER` were accepted and a non-existent user was refused (`NotAuthorizedException`); real JWKS loads |
+| Real sign-in, the 8 routes through the app, assistant through the app | **real AWS** | `npm run test:aws`, `npm run test:e2e:aws` | **Not run**: needs the test customer's credentials exported in your shell (they were not, and must not be, shared in chat). Both commands skip cleanly without them |
+| Positive authenticated HTTPS writes | **real AWS** | `E2E_WRITE_SHIPMENT=… npm run test:aws` | **Not run**: needs a dedicated fixture shipment; AU938472/AU938473 are deliberately protected |
+
+### Re-run 29 Oct (roles + staff API)
+
+| Check | Against | Result |
+|---|---|---|
+| Typecheck, lint, Prettier | local | **Pass** |
+| Unit tests | local + mocks | **Pass**: 131 |
+| Backend + staff Lambda tests | DynamoDB mock | **Pass**: 50 (16 remote skipped) |
+| Live-mode browser suite | mock Cognito + mock API | **Pass**: 22 |
+| Demo-mode browser suite | local | **Pass**: 63 |
+| Real Cognito / real API / staff API / AI | **real AWS** | **Not run**: needs `scripts/aws/verify-live.sh` in CloudShell (staff API not yet deployed) |
+
 ## Backend dev slice (`backend/`, 27 Oct 2026)
 
 | Check | Command | Result |

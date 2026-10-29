@@ -80,6 +80,26 @@ export const ENDPOINTS = {
     lambda: 'lr-assistant-proxy',
   },
   createInvestigation: { method: 'POST', path: '/cases', command: true, aws: 'Lambda cases · EventBridge CaseOpened', lambda: 'lr-cases' },
+  getCaseSummary: {
+    method: 'GET',
+    path: '/cases/{caseId}/summary',
+    aws: 'API Gateway GET /cases/{caseId} · Lambda logiresolve-dev-cases (owner only)',
+    lambda: 'logiresolve-dev-cases',
+  },
+  requestCaseRedelivery: {
+    method: 'POST',
+    path: '/cases/{caseId}/redelivery-request',
+    command: true,
+    aws: 'API Gateway POST /cases/{caseId}/redelivery · Lambda logiresolve-dev-cases (records a request; no carrier booking)',
+    lambda: 'logiresolve-dev-cases',
+  },
+  requestCaseEscalation: {
+    method: 'POST',
+    path: '/cases/{caseId}/escalation-request',
+    command: true,
+    aws: 'API Gateway POST /cases/{caseId}/escalate · Lambda logiresolve-dev-cases (records a request)',
+    lambda: 'logiresolve-dev-cases',
+  },
   reportDamage: {
     method: 'POST',
     path: '/shipments/{shipmentId}/damage-reports',

@@ -113,7 +113,7 @@ describe('workflows', () => {
 describe('assistant (rule-based demo)', () => {
   it('never approves refunds and offers a person instead', () => {
     const r = assistantRespond(ctx(ship('AU938790')), 'Can I get a refund?');
-    expect(r.policy.id).toBe('CLM-5.0');
+    expect(r.policy!.id).toBe('CLM-5.0');
     expect(r.proposedAction?.tool).toBe('requestHumanHandoff');
     expect(r.generatedBy).toBe('demo-rules');
   });
@@ -132,7 +132,7 @@ describe('assistant (rule-based demo)', () => {
   });
   it('returns policy retrieval passages', () => {
     const r = assistantRespond(ctx(ship('AU938472')), 'why is my express parcel not moving');
-    expect(r.retrieval.passages[0]?.policyId).toBe(r.policy.id);
+    expect(r.retrieval.passages[0]?.policyId).toBe(r.policy!.id);
   });
 });
 

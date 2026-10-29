@@ -78,12 +78,20 @@ Source: `LogiResolve AI (2).html` (2,776 lines; ~730 lines CSS, ~2,040 lines JS)
 | Admin | Integration readiness (never "connected" in demo), policy/SLA settings, carriers, users, audit/app settings, permissions matrix, endpoint map, demo scenarios | Done | e2e |
 | API | Registry, Zod validation, envelope, CSRF, request IDs, idempotency, timeouts | Done | unit |
 | Security | Server-side route guards, API permission checks, privacy views, masked data, CSP and security headers | Done | unit + e2e |
-| Live mode | `LiveBackend` forwarding to API Gateway, NOT_CONFIGURED/UNAUTHENTICATED without fallback | Contract only | Not run against AWS |
-| Live mode | Cognito sign-in routes (Next.js `/auth/*`) | Not started | Roadmap step 1 |
-| AWS dev slice | CDK stack `logiresolve-dev`: Cognito, DynamoDB core table (GSI1–5), REST API, Lambdas for health, shipment lookup, tracking events, case refs, createInvestigation | Built and tested locally; **not deployed** | `backend/` — see backend/README.md |
-| Live mode | Connect Streams (CCP) embedding | Not started | Roadmap step 11 |
-| AWS | AgentCore, Connect, S3, identity, EventBridge, observability contracts | Contract only | `src/lib/aws/*` |
-| Infra | CDK app for the dev slice | Built, synthesises cleanly with cdk-nag | Other stacks (edge, AI, contact centre) not started |
+| Live mode | Cognito sign-in: branded `/login`, server-side SRP, MFA (TOTP/SMS/email, setup), new password, forgot/reset, sign-out with token revocation | Implemented; **real-pool sign-in unverified** | Unit (SRP vs AWS reference client, flows vs mock pool) + live browser tests (mock); real pool accepted the SRP exchange and refused a non-existent user |
+| Live mode | Sealed HttpOnly session cookies, token refresh and protected routes (`src/proxy.ts`), safe redirects, CSRF | Implemented; verified against mock | `auth.test.ts`, `e2e/live/live.spec.ts` |
+| Live mode | Shipment, events, case refs, case summary from the deployed API | Implemented; **unverified against AWS** | `live-backend.test.ts`, `live-mappers.test.ts`, live browser tests (mock). Run `npm run test:aws` |
+| Live mode | Create investigation, request redelivery, request escalation (confirm dialogs, duplicate prevention, refresh after success) | Implemented; **unverified against AWS** | Same; positive AWS write test needs a fixture shipment |
+| Live mode | Assistant via `POST /assistant/message` (AgentCore): sanitised answer, verified cases, app-rule proposals with confirmation | Implemented; **unverified against AWS** | Same |
+| Live mode | Strict AWS-only data: endpoints without an AWS API show “Not connected” (no demo fallback); real Cognito identity in a top-right profile menu with Sign out; every page requires sign-in | Done (verified against mock) | Live browser tests |
+| Live mode | Four-role sign-in verified against `cognito:groups`; role switching for multi-group users | Implemented; verified against mock | `e2e/live/live.spec.ts`, `staff-mappers.test.ts` |
+| Live mode | Staff API `/staff/*` (Lambda `logiresolve-dev-staff`, group-checked) feeding cases, case detail, monitoring, overview, analytics, staff tracking | Implemented and tested locally; **not deployed** | `aws/staff-api`, `backend/test/staff-api.test.ts`, `scripts/aws/deploy-staff-api.sh` |
+| Live mode | Staff case actions, contact centre, admin integrations | Not started | Marked “Not connected” |
+| Live mode | Hosting (Amplify/other) | Not started | Prepared only: docs/LIVE_INTEGRATION.md §10 |
+| AWS (deployed separately) | API Gateway 18pvkex1t4 (8 routes), Lambdas, DynamoDB, Cognito, AgentCore + Knowledge Base | Deployed by owner | Owner's evidence; unauthenticated behaviour re-checked from here (401) |
+| AWS dev slice (`backend/`) | Earlier CDK design | **Superseded, never deployed** | Guarded against the live account |
+| Live mode | Connect Streams (CCP) embedding | Not started | Out of MVP scope (simulated contact centre) |
+| AWS | Connect, S3 evidence, EventBridge, SES, CloudFront/WAF | Not started | Contracts only (`src/lib/aws/*`) |
 
 ## 3. Intentional changes from the prototype
 

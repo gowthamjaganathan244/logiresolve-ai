@@ -4,9 +4,11 @@ TypeScript CDK app and Lambda services for the **`logiresolve-dev`** environment
 It reuses the frontend's business rules (`../src/lib/domain`) and API contracts (`../src/lib/api/endpoints.ts`,
 `../src/lib/api/contracts.ts`) unchanged, so the live API answers exactly like demo mode.
 
-> **Status: not deployed.** Everything here is built and tested locally (synth, cdk-nag, infrastructure assertions,
-> handler contract tests). No AWS account has been accessed, so nothing is connected to AWS until you complete the
-> steps below and the remote contract tests pass.
+> **Status: superseded, never deployed.** The LogiResolve backend that is actually deployed (API `18pvkex1t4`,
+> Lambdas `logiresolve-dev-*`, table `logiresolve-dev-core`, pool `ap-southeast-2_36ZOu7T92`) was built separately and
+> is what the app uses: see [docs/LIVE_INTEGRATION.md](../docs/LIVE_INTEGRATION.md). This CDK slice reuses the same
+> names, so `bin/app.ts` refuses account 465078122271 and `npm run seed` refuses to run unless
+> `LOGIRESOLVE_ALLOW_CDK_SLICE=yes` is set in a **separate** account. Do not deploy it next to the live backend.
 
 ## What this slice creates
 

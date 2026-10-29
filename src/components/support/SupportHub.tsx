@@ -11,7 +11,14 @@ import { useUi } from '@/stores/ui-store';
 
 type Topic = CaseType | 'HUMAN';
 const SUPPORT: [Topic, IconName, string, string, string, string][] = [
-  ['DELAY', 'clock', 'Delayed shipment', 'It’s past the expected date or not moving', 'Why hasn’t my parcel moved?', 'AU938472'],
+  [
+    'DELAY',
+    'clock',
+    'Delayed shipment',
+    'It’s past the expected date or tracking hasn’t updated',
+    'Why hasn’t my tracking updated?',
+    'AU938472',
+  ],
   ['MISSING', 'search', 'Missing parcel', 'Tracking says delivered but it isn’t here', 'It says delivered but I don’t have it', 'AU938655'],
   ['DAMAGED', 'dmg', 'Damaged parcel', 'The box or contents arrived damaged', 'My parcel arrived damaged', 'AU938790'],
   ['REDELIVERY', 'redo', 'Redelivery', 'You missed a delivery attempt', 'I missed the delivery, can I get it redelivered?', 'AU938702'],
@@ -84,7 +91,7 @@ export function SupportHub() {
                     ref={freeRef}
                     className="input"
                     id="sup-free"
-                    placeholder="e.g. My parcel to Melbourne hasn’t moved since Friday"
+                    placeholder="e.g. My parcel to Melbourne hasn’t updated since Friday"
                     maxLength={300}
                   />
                 </div>

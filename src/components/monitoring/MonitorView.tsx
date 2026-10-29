@@ -10,6 +10,7 @@ import { EmptyState, StateFor } from '@/components/ui/States';
 import { useApiQuery, useCommand } from '@/hooks/useApi';
 import type { Params } from '@/lib/api/contracts';
 import { CARRIER_LABEL, DEPOTS } from '@/lib/domain/rules';
+import { isDemoMode } from '@/lib/configuration/public';
 import { svcName } from '@/lib/domain/shipments';
 import { statusMap, typeLabel } from '@/lib/domain/status-maps';
 import type { ScanGap } from '@/lib/domain/types';
@@ -19,13 +20,13 @@ import { toast } from '@/stores/toast-store';
 import { DEFAULT_MON_FILTERS, useUi, type MonFilters } from '@/stores/ui-store';
 import type { ResultMeta } from '@/lib/api/result';
 
-/** Scan-gap bar: fill = hours since last scan, marker = the service's scan limit (separate from the delivery SLA). */
+/** Scan-gap bar: fill = hours since last scan, marker = the service's scan check (an app rule, not a contracted SLA). */
 export function GapBar({ g }: { g: ScanGap }) {
   if (g.level === 'na') return <span className="faint">n/a</span>;
   const max = g.thresholdHours * 1.5;
   const w = Math.min(100, (g.hours / max) * 100);
   return (
-    <div className="gapcell" title={`${g.hours}h since last scan, limit ${g.thresholdHours}h`}>
+    <div className="gapcell" title={`${g.hours}h since last scan; scan check at ${g.thresholdHours}h`}>
       <div className="gb">
         <i className={g.level} style={{ width: `${w}%` }} />
         <s style={{ left: `${100 / 1.5}%` }} />
@@ -80,10 +81,18 @@ function MonFiltersBar() {
       )}
       {S(
         'risk',
-        'SLA risk',
-        (['ON_TRACK', 'AT_RISK', 'BREACHED', 'ATTEMPTED'] as const).map((k) => [k, statusMap.risk[k].label]),
+        'Delivery risk',
+        (['ON_TRACK', 'AT_RISK', 'BREACHED', 'ATTEMPTED', ...(isDemoMode() ? [] : (['UNKNOWN'] as const))] as const).map((k) => [
+          k,
+          statusMap.risk[k].label,
+        ]),
       )}
-      {S('carrier', 'Carrier status', Object.entries(CARRIER_LABEL))}
+      {S(
+        'carrier',
+        'Carrier status',
+        // Live mode has no carrier feed, so the only state is "No carrier feed".
+        Object.entries(CARRIER_LABEL).filter(([k]) => (k === 'NOT_CONNECTED') !== isDemoMode()),
+      )}
       {S('service', 'Service', [
         ['EXPRESS', 'Express'],
         ['STANDARD', 'Standard'],
@@ -143,10 +152,10 @@ export function MonitorView() {
   return (
     <>
       <div className="stats">
-        <MetricCard label="In network" value={sm.inNetwork} sub="not yet delivered" />
-        <MetricCard label="At risk" value={sm.atRisk} sub="approaching a limit" tone={sm.atRisk ? 'warn' : ''} />
-        <MetricCard label="Breached" value={sm.breached} sub="past due or exception" tone={sm.breached ? 'bad' : ''} />
-        <MetricCard label="Alerts without a case" value={sm.alertsNoCase} sub="need triage" tone={sm.alertsNoCase ? 'warn' : ''} />
+        <MetricCard label="In network" value={sm.inNetwork} sub="not delivered or returned" />
+        <MetricCard label="At risk" value={sm.atRisk} sub="scan gap or other delivery risk" tone={sm.atRisk ? 'warn' : ''} />
+        <MetricCard label="Past expected date" value={sm.breached} sub="or delivery exception" tone={sm.breached ? 'bad' : ''} />
+        <MetricCard label="Alerts without an open case" value={sm.alertsNoCase} sub="need triage" tone={sm.alertsNoCase ? 'warn' : ''} />
       </div>
       <div className="depots" role="group" aria-label="Filter by depot">
         {d.depots.map((x) => (
@@ -186,6 +195,9 @@ export function MonitorView() {
                 {d.items.length} shipment{d.items.length === 1 ? '' : 's'}
               </h2>
               <span className="muted" style={{ fontSize: 12 }}>
+                all statuses
+              </span>
+              <span className="muted" style={{ fontSize: 12 }}>
                 Checked {fmt.t(d.checkedAt)} AEDT
               </span>
               <button className="btn btn-sm" type="button" onClick={() => void q.refetch()} disabled={q.isFetching}>
@@ -203,7 +215,7 @@ export function MonitorView() {
                         <th>Depot</th>
                         <th>Last scan</th>
                         <th>Scan gap</th>
-                        <th>SLA risk</th>
+                        <th>Delivery risk</th>
                         <th>Carrier</th>
                         <th>Case</th>
                       </tr>
@@ -307,6 +319,12 @@ export function MonitorView() {
                       <Link className="btn btn-sm" href={`/ops/cases/${a.openCaseId}`}>
                         Open {a.openCaseId}
                       </Link>
+                    ) : !isDemoMode() ? (
+                      // Live: no staff case-creation API. The investigation route is the customer's own (owner-only), so it isn't used here.
+                      <span className="faint" style={{ fontSize: 12 }}>
+                        <Icon name="lock" /> Opening a case needs a staff case API, which isn’t deployed. Customers open investigations from
+                        their tracking page.
+                      </span>
                     ) : can('monitor.openCase') ? (
                       <button
                         className="btn btn-primary btn-sm"
@@ -348,8 +366,10 @@ export function MonitorView() {
       </div>
       {/* .muted, not .faint: this sits on the page background where .faint falls below 4.5:1 contrast */}
       <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>
-        Scan gaps compare time since the last scan with the service’s scan limit (Express 24h, Standard 48h). Delivery SLA risk compares
-        today with the expected delivery date. They are calculated separately.
+        Scan checks are LogiResolve rules, not contracted SLAs: an alert is raised after 24 hours without a scan for Express and 48 hours
+        for Standard. Delivery risk compares today with the shipment’s expected delivery date
+        {isDemoMode() ? '' : ' when one is recorded (otherwise “Not assessed”)'}. “In network” counts shipments that aren’t delivered or
+        returned; the table lists every status.
       </p>
     </>
   );

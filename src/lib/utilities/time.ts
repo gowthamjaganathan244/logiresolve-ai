@@ -56,19 +56,31 @@ export const toDate = (v: DateInput): Date => new Date(typeof v === 'number' ? v
 
 /** Time-zone abbreviation for an instant in Sydney (AEDT in summer, AEST in winter). */
 export const tzAbbr = (v: DateInput): string => {
+  if (!valid(v)) return 'AEDT';
   const part = dtf({ timeZoneName: 'short' })
     .formatToParts(toDate(v))
     .find((p) => p.type === 'timeZoneName');
   return part?.value && /^AE[DS]T$/.test(part.value) ? part.value : 'AEDT';
 };
 
+const time = (v: DateInput) => dtf({ hour: '2-digit', minute: '2-digit', hour12: false }).format(toDate(v));
+const dShort = (v: DateInput, year = false) =>
+  dtf(year ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }).format(toDate(v));
+
+/** Live records can lack a date: show "—" instead of throwing "Invalid time value" and breaking the page. */
+const valid = (v: DateInput) => (v || v === 0) && !Number.isNaN(toDate(v).getTime());
+const safe =
+  (f: (v: DateInput) => string) =>
+  (v: DateInput): string =>
+    valid(v) ? f(v) : '—';
+
 export const fmt = {
-  d: (v: DateInput) => dtf({ day: 'numeric', month: 'short', year: 'numeric' }).format(toDate(v)),
-  dShort: (v: DateInput) => dtf({ day: 'numeric', month: 'short' }).format(toDate(v)),
-  dow: (v: DateInput) => dtf({ weekday: 'short', day: 'numeric', month: 'short' }).format(toDate(v)),
-  t: (v: DateInput) => dtf({ hour: '2-digit', minute: '2-digit', hour12: false }).format(toDate(v)),
-  dt: (v: DateInput) => `${fmt.d(v)}, ${fmt.t(v)} ${tzAbbr(v)}`,
-  dtShort: (v: DateInput) => `${fmt.dShort(v)}, ${fmt.t(v)}`,
+  d: safe((v): string => dtf({ day: 'numeric', month: 'short', year: 'numeric' }).format(toDate(v))),
+  dShort: safe((v) => dtf({ day: 'numeric', month: 'short' }).format(toDate(v))),
+  dow: safe((v) => dtf({ weekday: 'short', day: 'numeric', month: 'short' }).format(toDate(v))),
+  t: safe((v) => dtf({ hour: '2-digit', minute: '2-digit', hour12: false }).format(toDate(v))),
+  dt: safe((v): string => `${dShort(v, true)}, ${time(v)} ${tzAbbr(v)}`),
+  dtShort: safe((v): string => `${dShort(v)}, ${time(v)}`),
   rel(v: DateInput, now = clock.now()) {
     const m = Math.round((now - toDate(v).getTime()) / MIN);
     if (m < 1) return 'just now';

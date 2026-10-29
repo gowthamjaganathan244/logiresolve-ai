@@ -173,6 +173,9 @@ function CaseActionCard({
   );
 }
 
+/** IN_TRANSIT → In transit (the backend's own status, for display). */
+const statusText = (v: string) => v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, ' ');
+
 const AUDIT_ICON: Record<AuditEntry['kind'], [IconName, string]> = {
   ai: ['spark', 'ai'],
   tool: ['tool', ''],
@@ -207,7 +210,8 @@ function AuditTimeline({ audit }: { audit: AuditEntry[] }) {
                     {a.text} {a.simulated && <span className="prov sim mini">Simulated</span>}
                   </p>
                   <div className="meta">
-                    {a.actor} · {fmt.dt(a.at)}
+                    {a.actor}
+                    {a.at ? ` · ${fmt.dt(a.at)}` : ''}
                   </div>
                 </div>
               </li>
@@ -220,7 +224,7 @@ function AuditTimeline({ audit }: { audit: AuditEntry[] }) {
 
 function AssignmentCard({ c, onAssign }: { c: CaseView; onAssign: (id: string | null, name: string) => Promise<unknown> }) {
   const { can, user } = useSession();
-  const staff = useApiQuery('listStaff', {});
+  const staff = useApiQuery('listStaff', {}, { enabled: !c.untracked });
   const any = can('cases.assignAny');
   const resolved = c.status === 'RESOLVED';
   const [value, setValue] = useState(c.assignee?.id ?? '');
@@ -266,14 +270,12 @@ function AssignmentCard({ c, onAssign }: { c: CaseView; onAssign: (id: string | 
         )}
         <dl className="dl">
           <dt>SLA due</dt>
-          <dd>{fmt.dt(c.sla.dueAt)}</dd>
+          <dd>{c.sla.untracked ? 'Not tracked by the AWS backend' : fmt.dt(c.sla.dueAt)}</dd>
           <dt>Target</dt>
-          <dd>
-            {CASE_SLA_H[c.priority]}h for {c.priority}
-          </dd>
+          <dd>{c.sla.untracked ? '—' : `${CASE_SLA_H[c.priority]}h for ${c.priority}`}</dd>
           <dt>Opened</dt>
           <dd>
-            {fmt.dt(c.openedAt)} · {c.channel}
+            {c.openedAt ? fmt.dt(c.openedAt) : 'Not provided'} · {c.channel}
           </dd>
           {c.nextUpdateBy && !resolved && (
             <>
@@ -596,9 +598,11 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
           <div className="row">
             <h1>{c.caseId}</h1>
             <StatusPill kind="case" value={c.status} />
-            <span className={`prio ${c.priority}`}>
-              {c.priority} · {prioLabel[c.priority]}
-            </span>
+            {(!c.untracked || c.priorityRecorded) && (
+              <span className={`prio ${c.priority}`}>
+                {c.priority} · {prioLabel[c.priority]}
+              </span>
+            )}
             {c.reopenCount > 0 && c.status !== 'REOPENED' && <span className="tag">Reopened</span>}
           </div>
           <div className="muted" style={{ marginTop: 6 }}>
@@ -606,11 +610,17 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
             <Link className="chipbtn" href={`/track/${c.shipmentId}`}>
               {c.shipmentId}
             </Link>{' '}
-            · {c.depot} · {c.assignee ? c.assignee.name : 'Unassigned'}
+            · {c.depot}
+            {c.untracked ? '' : ` · ${c.assignee ? c.assignee.name : 'Unassigned'}`}
           </div>
         </div>
         <div className="cd-actions">
-          {resolved ? (
+          {c.untracked ? (
+            // Live mode: the AWS backend has no staff case actions, so none are offered.
+            <span className="muted" style={{ fontSize: 12.5 }}>
+              Staff case actions aren’t available in AWS yet
+            </span>
+          ) : resolved ? (
             <button
               className="btn"
               type="button"
@@ -660,11 +670,14 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
           <section className="card ai-sum" aria-labelledby="ais-h">
             <div className="card-head">
               <h2 id="ais-h" className="row" style={{ gap: 8 }}>
-                <Icon name="spark" />
-                AI case summary
+                <Icon name="doc" />
+                Case summary
               </h2>
+              {/* Built by app logic from records, not by an AI model, in both modes. */}
               <span className="muted" style={{ fontSize: 12 }}>
-                Rule-based demo summary from tracking, carrier feed and policy. Check before approving.
+                {c.untracked
+                  ? 'Record-based summary from the AWS case and shipment records'
+                  : 'Record-based summary from the demo tracking, carrier and policy records. Check before approving.'}
               </span>
             </div>
             <div className="blk">
@@ -716,23 +729,38 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
               <WorkflowStepper label={c.workflow.label} steps={c.workflow.steps} step={c.workflow.step} />
             </div>
           </section>
-          <NotesCard c={c} onAdd={async (text) => apply(await cmds.note.run({ caseId, text }), 'Note added')} />
-          {ev.data && <TrackingTimeline s={s} events={ev.data} />}
+          {!c.untracked && <NotesCard c={c} onAdd={async (text) => apply(await cmds.note.run({ caseId, text }), 'Note added')} />}
+          <TrackingTimeline s={s} events={ev.data} error={ev.error} onRetry={() => void ev.refetch()} />
         </div>
         <div className="stack" style={{ minWidth: 0 }}>
-          <AssignmentCard
-            key={c.assignee?.id ?? 'none'}
-            c={c}
-            onAssign={async (id, name) => {
-              const r = await cmds.assign.run({ caseId, assigneeId: id });
-              if (!r.ok) toast(r.error.message);
-              else apply(r, id ? `Assigned to ${name}` : 'Case unassigned');
-            }}
-          />
+          {c.untracked ? (
+            <section className="card card-pad" aria-labelledby="own-h">
+              <h2 id="own-h" className="sub-h">
+                Ownership and SLA
+              </h2>
+              <p className="muted" style={{ marginTop: 6 }}>
+                Assignment, priority and SLA aren’t recorded by the AWS backend, so they aren’t shown or editable here.
+              </p>
+            </section>
+          ) : (
+            <AssignmentCard
+              key={c.assignee?.id ?? 'none'}
+              c={c}
+              onAssign={async (id, name) => {
+                const r = await cmds.assign.run({ caseId, assigneeId: id });
+                if (!r.ok) toast(r.error.message);
+                else apply(r, id ? `Assigned to ${name}` : 'Case unassigned');
+              }}
+            />
+          )}
           <section className="card" aria-labelledby="cu-h">
             <div className="card-head">
               <h2 id="cu-h">Customer</h2>
-              <StatusPill kind="sentiment" value={c.sentiment} />
+              {c.untracked ? (
+                <span className="pill plain">Sentiment not tracked</span>
+              ) : (
+                <StatusPill kind="sentiment" value={c.sentiment} />
+              )}
             </div>
             <div className="card-pad">
               <dl className="dl">
@@ -762,14 +790,24 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
                 </dd>
                 <dt>Service</dt>
                 <dd>
-                  {svcName(s)}, due {fmt.d(s.expectedDelivery)}
+                  {svcName(s)}, due {s.expectedDelivery ? fmt.d(s.expectedDelivery) : 'date not provided'}
                 </dd>
                 <dt>Carrier</dt>
-                <dd>{s.carrierName}</dd>
+                <dd>{s.carrierName || 'Not provided'}</dd>
                 <dt>Shipment</dt>
                 <dd>
+                  {s.backendStatus ? <span className="pill plain">{statusText(s.backendStatus)}</span> : null}{' '}
                   <StatusPill kind="risk" value={s.slaRisk} />
                 </dd>
+                {s.lastScanAt && (
+                  <>
+                    <dt>Last scan</dt>
+                    <dd>
+                      {fmt.dt(s.lastScanAt)}
+                      {s.lastLocation && s.lastLocation !== 'Not provided' ? `, ${s.lastLocation}` : ''}
+                    </dd>
+                  </>
+                )}
                 {s.pod && (
                   <>
                     <dt>Proof of delivery</dt>
@@ -778,12 +816,24 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
                 )}
               </dl>
               <p className="faint" style={{ fontSize: 11.5, marginTop: 10 }}>
-                Sentiment is a supporting signal. It doesn’t set priority. Contact details are masked.
+                {c.untracked
+                  ? 'Shipment details from the AWS shipment record. Delivery risk is worked out from the expected delivery date and scans.'
+                  : 'Sentiment is a supporting signal. It doesn’t set priority. Contact details are masked.'}
               </p>
             </div>
           </section>
-          <AttachmentsCard c={c} />
-          <AuditTimeline audit={c.audit} />
+          {!c.untracked && <AttachmentsCard c={c} />}
+          {c.auditUnavailable ? (
+            <div className="notice" role="note">
+              <Icon name="info" />
+              <span>
+                Audit history needs the staff case-detail route (GET /staff/cases/{'{caseId}'}), which isn’t deployed. This case comes from
+                the staff case list.
+              </span>
+            </div>
+          ) : (
+            <AuditTimeline audit={c.audit} />
+          )}
         </div>
       </div>
       {modal === 'escalate' && (

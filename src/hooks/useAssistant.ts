@@ -8,6 +8,7 @@ import { useAssistantStore, type AssistantMsg, type DoneInfo } from '@/stores/as
 import { toast } from '@/stores/toast-store';
 import { invalidateDynamic } from './useApi';
 import { sleep } from '@/lib/utilities/time';
+import { isDemoMode } from '@/lib/configuration/public';
 
 const THINKING = ['Reading tracking events', 'Checking carrier feed and policy', 'Preparing options'];
 
@@ -49,7 +50,12 @@ export function useAssistant(shipmentId: string) {
         300,
       );
       const cur = useAssistantStore.getState().get(shipmentId);
-      const r = await call('sendAssistantMessage', { shipmentId, message: text, sessionId: cur.sessionId, caseId: cur.caseId });
+      // The live AgentCore agent can take longer than a lookup; demo answers are instant.
+      const r = await call(
+        'sendAssistantMessage',
+        { shipmentId, message: text, sessionId: cur.sessionId, caseId: cur.caseId },
+        { timeoutMs: isDemoMode() ? undefined : 30_000 },
+      );
       clearInterval(tick);
       update(shipmentId, (c) => ({
         ...c,
@@ -131,6 +137,8 @@ export function useAssistant(shipmentId: string) {
             },
             opts,
           ),
+        requestCaseRedelivery: () => call('requestCaseRedelivery', { caseId: pa.caseId ?? '' }, opts),
+        requestCaseEscalation: () => call('requestCaseEscalation', { caseId: pa.caseId ?? '' }, opts),
       };
       const r = await calls[pa.tool]();
       if (!r.ok) {
@@ -142,7 +150,7 @@ export function useAssistant(shipmentId: string) {
         });
         return;
       }
-      const d = r.data as Record<string, never> & { caseId?: string; existing?: boolean; photos?: number };
+      const d = r.data as Record<string, never> & { caseId?: string; existing?: boolean; photos?: number; message?: string };
       const labels: Record<CustomerTool, Omit<DoneInfo, 'meta'>> = {
         createInvestigation: {
           label: d.existing ? `Investigation ${d.caseId} is already open` : 'Investigation opened with the depot',
@@ -179,6 +187,8 @@ export function useAssistant(shipmentId: string) {
           position: d.position,
           estWaitMin: d.estWaitMin,
         },
+        requestCaseRedelivery: { label: d.message ?? 'Redelivery requested', kind: 'redelivery request', caseId: d.caseId },
+        requestCaseEscalation: { label: d.message ?? 'Escalation requested', kind: 'escalation request', caseId: d.caseId },
       };
       const done = { ...labels[pa.tool], meta: r.meta };
       setMsg(id, { state: 'completed', done });

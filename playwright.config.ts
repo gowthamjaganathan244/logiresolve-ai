@@ -4,6 +4,8 @@ const PORT = Number(process.env.E2E_PORT ?? 3100);
 
 export default defineConfig({
   testDir: './e2e',
+  // Live-mode suites have their own configs (playwright.live.config.ts, playwright.aws.config.ts).
+  testIgnore: ['live/**', 'aws/**', 'dev/**'],
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,

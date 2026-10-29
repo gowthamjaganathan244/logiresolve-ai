@@ -135,6 +135,7 @@ describe('seed data', () => {
     });
   });
   it('refuses to seed anything but a dev table', async () => {
+    await expect(seedTable('logiresolve-dev-core')).rejects.toThrow(/deployed LogiResolve backend uses a table with this name/);
     await expect(seedTable('logiresolve-prod-core')).rejects.toThrow(/only \*-dev-core/);
   });
 });

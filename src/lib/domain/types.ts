@@ -10,9 +10,11 @@ export type CaseStatus = 'OPEN' | 'AWAITING_APPROVAL' | 'IN_PROGRESS' | 'ESCALAT
 export type CaseType = 'DELAY' | 'MISSING' | 'DAMAGED' | 'REDELIVERY' | 'ADDRESS';
 export type Priority = 'P1' | 'P2' | 'P3';
 export type ActionState = 'proposed' | 'awaiting' | 'approved' | 'running' | 'completed' | 'failed' | 'rejected' | 'denied' | 'timeout';
-export type SlaRisk = 'ON_TRACK' | 'AT_RISK' | 'BREACHED' | 'ATTEMPTED' | 'DELIVERED' | 'RETURNED';
+/** UNKNOWN: live mode, no expected delivery date on record, so delivery risk can't be assessed. */
+export type SlaRisk = 'ON_TRACK' | 'AT_RISK' | 'BREACHED' | 'ATTEMPTED' | 'DELIVERED' | 'RETURNED' | 'UNKNOWN';
 export type ServiceLevel = 'EXPRESS' | 'STANDARD';
-export type CarrierState = 'OK' | 'CONGESTION' | 'WEATHER_HOLD' | 'FEED_DELAYED';
+/** NOT_CONNECTED: live mode, where the AWS backend has no carrier feed. */
+export type CarrierState = 'OK' | 'CONGESTION' | 'WEATHER_HOLD' | 'FEED_DELAYED' | 'NOT_CONNECTED';
 export type Risk = 'low' | 'high';
 export type SentimentLabel = 'NEGATIVE' | 'NEUTRAL' | 'POSITIVE' | 'MIXED';
 export type ResolutionCode =
@@ -142,6 +144,12 @@ export interface ShipmentView {
   customerId?: string;
   /** Demo mode only: lets testers complete the postcode check without knowing the data. */
   demoVerificationHint?: string;
+  /** Live mode: fields the AWS API didn't provide (shown as "Not provided", never guessed). */
+  unavailable?: ('expectedDelivery' | 'lastScanAt' | 'lastLocation' | 'parcel' | 'carrierName' | 'depot' | 'route' | 'service')[];
+  /** Live mode: the status exactly as the AWS API returned it. */
+  backendStatus?: string;
+  /** Live mode: an updated delivery estimate, only when the API returns one separate from expectedDelivery. */
+  revisedDelivery?: string;
 }
 
 /* ---------- policies and assistant ---------- */
@@ -152,7 +160,14 @@ export interface PolicyRef {
   sourceLabel: string;
 }
 export type ActionNeeds = 'consent' | 'date' | 'address' | 'photos';
-export type CustomerTool = 'createInvestigation' | 'requestRedelivery' | 'requestAddressChange' | 'reportDamage' | 'requestHumanHandoff';
+export type CustomerTool =
+  | 'createInvestigation'
+  | 'requestRedelivery'
+  | 'requestAddressChange'
+  | 'reportDamage'
+  | 'requestHumanHandoff'
+  | 'requestCaseRedelivery'
+  | 'requestCaseEscalation';
 export interface ProposedAction {
   tool: CustomerTool;
   label: string;
@@ -162,6 +177,8 @@ export interface ProposedAction {
   options?: string[];
   /** True when the viewer must confirm the delivery postcode before the action runs. */
   requiresVerification?: boolean;
+  /** Case the action applies to (case-level requests). */
+  caseId?: string;
 }
 export interface RetrievedPassage {
   policyId: string;
@@ -177,7 +194,8 @@ export interface GuardrailResult {
 export interface AssistantResponse {
   summary: string;
   facts: string[];
-  policy: PolicyRef;
+  /** Demo: the matched policy. Live: absent (the agent cites SOPs inside its answer). */
+  policy?: PolicyRef;
   proposedAction?: ProposedAction;
   escalation?: { recommended: boolean; reason: string };
   intent: { name: string; confidence: number };
@@ -188,6 +206,33 @@ export interface AssistantResponse {
   memory: { turns: number; recalled?: string };
   /** How the answer was produced. 'demo-rules' is deterministic code, not model inference. */
   generatedBy: 'demo-rules' | 'bedrock-agent';
+  /**
+   * Live mode: case records the backend looked up itself (authoritative, unlike the model's prose).
+   * caseStatusChecked=false means the answer must not be read as a statement about existing cases.
+   */
+  verified?: {
+    cases: VerifiedCase[];
+    caseStatusChecked: boolean;
+    answerFiltered: boolean;
+    proposalSource?: 'app-rules';
+    /** 'verified-records': the summary is built from records only (delivery-date question, or the agent's answer was withheld or empty). */
+    summarySource?: 'agent' | 'verified-records';
+    /**
+     * Why the summary came from records: the Lambda filtered the answer ('filtered'), it was empty,
+     * it named a date or case the records don't contain, it claimed an action or case outcome the
+     * records don't show, or the question was about the delivery date.
+     */
+    summaryReason?: 'eta-question' | 'filtered' | 'empty' | 'unverified-date' | 'unknown-case' | 'unverified-action';
+    /** The agent's reply, tidied (no greeting, sign-off or citations). Only set when it passed the checks. */
+    agentReply?: string;
+  };
+}
+export interface VerifiedCase {
+  caseId: string;
+  status: string;
+  statusLabel: string;
+  type?: string;
+  updatedAt?: string;
 }
 
 /* ---------- cases ---------- */
@@ -278,12 +323,16 @@ export interface CaseRecord {
   redelivery?: { reference: string; date: string; until?: string | null };
   addressChange?: { next: Omit<Address, 'check'>; summary: string; applied: boolean; requestedAt: string };
   evidenceRefs?: string[];
+  /** Requests a customer made on the case (requests only; staff decide what happens). */
+  customerRequests?: { redelivery?: string; escalation?: string };
 }
 export type SlaState = 'ON_TRACK' | 'DUE_SOON' | 'BREACHED' | 'MET' | 'MISSED';
 export interface CaseSla {
   state: SlaState;
   dueAt: string;
   msLeft: number;
+  /** Live mode: the AWS backend doesn't track case SLAs. */
+  untracked?: boolean;
 }
 export interface CaseLite {
   caseId: string;
@@ -304,6 +353,11 @@ export interface CaseLite {
   customerName?: string;
   route: string;
   action: Pick<CaseAction, 'label' | 'state' | 'risk' | 'tool'> | null;
+  /** Live mode: priority, SLA and assignment aren't tracked by the AWS backend; statusLabel is its own status. */
+  untracked?: boolean;
+  statusLabel?: string;
+  /** Live mode: the case record itself carries a priority (otherwise priority isn't shown). */
+  priorityRecorded?: boolean;
 }
 export interface CaseSummary {
   situation: string;
@@ -317,6 +371,8 @@ export interface CaseView extends Omit<CaseRecord, 'assigneeId' | 'isNew'>, Omit
   customer: Customer;
   shipment: ShipmentView;
   allowedTransitions: CaseStatus[];
+  /** Live mode: no case-detail route is deployed, so the audit history couldn't be loaded. */
+  auditUnavailable?: boolean;
 }
 export interface CasePage {
   items: CaseLite[];
@@ -331,6 +387,34 @@ export interface ShipmentCaseRef {
   openedAt: string;
   nextUpdateBy: string | null;
   policyId: string;
+  /** Live mode: the backend's own status and a readable label for it (e.g. ESCALATION_REQUESTED). */
+  backendStatus?: string;
+  statusLabel?: string;
+}
+/** A customer's view of one of their cases (GET /cases/{caseId}/summary). */
+export interface CustomerCase {
+  caseId: string;
+  shipmentId: string;
+  typeLabel: string;
+  /** Normalised for app logic; statusLabel is what the person sees. */
+  status: CaseStatus;
+  statusLabel: string;
+  backendStatus?: string;
+  reason?: string;
+  openedAt?: string;
+  updatedAt?: string;
+  redeliveryRequestedAt?: string | null;
+  escalationRequestedAt?: string | null;
+  canRequestRedelivery: boolean;
+  canRequestEscalation: boolean;
+  history: { at?: string; text: string }[];
+}
+export interface CaseRequestResult {
+  caseId: string;
+  status: CaseStatus;
+  statusLabel: string;
+  backendStatus?: string;
+  message: string;
 }
 
 /* ---------- contacts ---------- */
@@ -460,9 +544,26 @@ export interface OpsMetrics {
   oldestUnassignedMs: number;
   queuedContacts: number;
   alerts: number;
+  /** Live mode: measures the AWS backend doesn't record. Shown as "Not tracked", never as 0 or 100%. */
+  untracked?: UntrackedMetric[];
+}
+export type UntrackedMetric = Exclude<keyof OpsMetrics, 'untracked' | 'openCases' | 'resolved7' | 'awaitingApproval' | 'alerts'>;
+/** Live mode: GET /staff/summary, counted by the staff Lambda from the DynamoDB table. */
+export interface StaffSummary {
+  shipments: number;
+  cases: number;
+  openCases: number;
+  shipmentsByStatus: [string, number][];
+  casesByStatus: [string, number][];
+  generatedAt: string;
+  /** 'summary': GET /staff/summary. 'lists': counted from /staff/cases and /staff/shipments because the summary wasn't usable. */
+  source?: 'summary' | 'lists';
 }
 export interface OpsMetricsResponse extends OpsMetrics {
   daily: DailyPoint[];
+  summary?: StaffSummary;
+  /** Live mode: why the summary couldn't be used (the counts then come from the case and shipment lists). */
+  summaryProblem?: string;
 }
 export interface AnalyticsData {
   rangeDays: number;
@@ -483,6 +584,8 @@ export interface AnalyticsData {
   aiResolved: number;
   sentimentNet: number;
   metrics: OpsMetrics;
+  /** Live mode: series and totals the AWS backend doesn't record. */
+  untracked?: ('slaBreaches' | 'aiResolved' | 'aiRate' | 'escRate' | 'avgResH' | 'sentiment' | 'contacts' | 'byChannel')[];
 }
 export interface StaffMember {
   id: string;

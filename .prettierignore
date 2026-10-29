@@ -10,3 +10,5 @@ docs
 *.md
 backend/cdk.out
 backend/cdk-outputs.json
+.next-live
+.next-devcheck

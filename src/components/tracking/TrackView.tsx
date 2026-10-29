@@ -10,6 +10,7 @@ import { useAssistant } from '@/hooks/useAssistant';
 import { useUi } from '@/stores/ui-store';
 import { ExceptionAlert, NeedHelpCard, PodCard, ShipmentSummaryCard, TrackingTimeline } from './TrackingCards';
 import { ShipmentSearch } from './ShipmentSearch';
+import { CaseManagementCard } from './CaseManagementCard';
 
 function TrackSkeleton() {
   return (
@@ -47,7 +48,8 @@ export function TrackView({ shipmentId }: { shipmentId: string }) {
   const pending = useUi((x) => x.pendingIntent);
   const fired = useRef(false);
 
-  const ready = s.data && ev.data && cs.data;
+  // The timeline loads and fails on its own; the page needs the shipment and its cases.
+  const ready = s.data && cs.data;
   useEffect(() => {
     if (ready && pending && !fired.current) {
       fired.current = true;
@@ -63,7 +65,7 @@ export function TrackView({ shipmentId }: { shipmentId: string }) {
       <span className="mono">{id}</span>
     </div>
   );
-  const err = s.error ?? ev.error ?? cs.error;
+  const err = s.error ?? cs.error;
   if (err)
     return (
       <>
@@ -119,7 +121,8 @@ export function TrackView({ shipmentId }: { shipmentId: string }) {
           <ShipmentSummaryCard s={shipment} />
           <ExceptionAlert s={shipment} />
           <PodCard s={shipment} />
-          <TrackingTimeline s={shipment} events={ev.data} />
+          <TrackingTimeline s={shipment} events={ev.data} error={ev.error} onRetry={() => void ev.refetch()} />
+          <CaseManagementCard shipment={shipment} cases={cs.data} />
           <NeedHelpCard s={shipment} onAsk={ask} />
         </div>
         <div id="t-right">

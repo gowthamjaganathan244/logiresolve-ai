@@ -2,6 +2,7 @@ import type { Role } from './types';
 
 export type Permission =
   | 'ops.view'
+  | 'ops.summary'
   | 'contacts.handle'
   | 'cases.view'
   | 'cases.note'
@@ -29,7 +30,7 @@ export const ROLES: Record<Role, { label: string; user: DemoUser }> = {
   customer: { label: 'Customer', user: { id: 'CUST-104', name: 'Priya Raman', title: 'Customer', initials: 'PR' } },
   agent: { label: 'Support Agent', user: { id: 'AG-01', name: 'Jordan Lee', title: 'Support Agent · Parcel Support', initials: 'JL' } },
   lead: { label: 'Operations Lead', user: { id: 'LD-01', name: 'Hannah Park', title: 'Operations Lead · Sydney', initials: 'HP' } },
-  admin: { label: 'Admin', user: { id: 'AD-01', name: 'Sam Okafor', title: 'Platform Admin', initials: 'SO' } },
+  admin: { label: 'Administrator', user: { id: 'AD-01', name: 'Sam Okafor', title: 'Platform Admin', initials: 'SO' } },
 };
 export const ROLE_KEYS = Object.keys(ROLES) as Role[];
 export const isRole = (v: unknown): v is Role => typeof v === 'string' && v in ROLES;
@@ -45,11 +46,20 @@ const AGENT: Permission[] = [
   'actions.approve',
   'monitor.view',
 ];
-const LEAD: Permission[] = [...AGENT, 'cases.assignAny', 'cases.reopen', 'actions.approve.high', 'monitor.openCase', 'analytics.view'];
+const LEAD: Permission[] = [
+  ...AGENT,
+  'ops.summary',
+  'cases.assignAny',
+  'cases.reopen',
+  'actions.approve.high',
+  'monitor.openCase',
+  'analytics.view',
+];
 export const PERMS: Record<Role, Permission[]> = { customer: [], agent: AGENT, lead: LEAD, admin: [...LEAD, 'admin.view', 'demo.manage'] };
 
 export const PERM_LABEL: Record<Permission, string> = {
   'ops.view': 'open the operations console',
+  'ops.summary': 'view the operations summary',
   'contacts.handle': 'handle Amazon Connect contacts',
   'cases.view': 'view cases',
   'cases.note': 'update cases',

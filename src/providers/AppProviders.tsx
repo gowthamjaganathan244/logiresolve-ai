@@ -1,10 +1,10 @@
 'use client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import type { Role } from '@/lib/domain/types';
+import type { PublicSession } from '@/lib/auth/public-session';
 import { SessionProvider } from './SessionProvider';
 
-export function AppProviders({ initialRole, children }: { initialRole: Role; children: ReactNode }) {
+export function AppProviders({ session, children }: { session: PublicSession; children: ReactNode }) {
   const [qc] = useState(
     () =>
       new QueryClient({
@@ -17,7 +17,7 @@ export function AppProviders({ initialRole, children }: { initialRole: Role; chi
   );
   return (
     <QueryClientProvider client={qc}>
-      <SessionProvider initialRole={initialRole}>{children}</SessionProvider>
+      <SessionProvider session={session}>{children}</SessionProvider>
     </QueryClientProvider>
   );
 }

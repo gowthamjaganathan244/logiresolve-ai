@@ -290,3 +290,33 @@ describe('fault injection', () => {
     expect((await failure(call('getMetrics', {}))).code).toBe('TIMEOUT');
   });
 });
+
+describe('customer case requests (same contract as the live AWS case API)', () => {
+  // The demo customer (Priya, CUST-104) opens a case on AU938472 first, as in the main walkthrough.
+  const own = async () => {
+    const r = await call('createInvestigation', { shipmentId: 'AU938472' }, 'customer', `k-open-${Math.random()}`);
+    return { caseId: r.caseId };
+  };
+  it('shows owners their case without internal notes, and hides other customers’ cases', async () => {
+    const c = await own();
+    const v = await call('getCaseSummary', { caseId: c.caseId }, 'customer');
+    expect(v).toMatchObject({ caseId: c.caseId, canRequestRedelivery: true });
+    expect(JSON.stringify(v.history)).not.toMatch(/note/i);
+    const other = CASES.find((x) => x.customerId !== 'CUST-104')!;
+    expect((await failure(call('getCaseSummary', { caseId: other.caseId }, 'customer'))).code).toBe('NOT_FOUND');
+  });
+  it('records a redelivery request once and rejects the repeat', async () => {
+    const c = await own();
+    const r = await call('requestCaseRedelivery', { caseId: c.caseId }, 'customer', 'k-red-1');
+    expect(r.message).toMatch(/Redelivery requested/);
+    expect((await call('getCaseSummary', { caseId: c.caseId }, 'customer')).canRequestRedelivery).toBe(false);
+    expect((await failure(call('requestCaseRedelivery', { caseId: c.caseId }, 'customer', 'k-red-2'))).code).toBe('CONFLICT');
+    // A retry with the same key replays the first result instead of failing.
+    expect(await call('requestCaseRedelivery', { caseId: c.caseId }, 'customer', 'k-red-1')).toEqual(r);
+  });
+  it('records an escalation request once', async () => {
+    const c = await own();
+    await call('requestCaseEscalation', { caseId: c.caseId, note: 'Waited too long' }, 'customer', 'k-esc-1');
+    expect((await failure(call('requestCaseEscalation', { caseId: c.caseId }, 'customer', 'k-esc-2'))).code).toBe('CONFLICT');
+  });
+});

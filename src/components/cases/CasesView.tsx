@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState, StateFor } from '@/components/ui/States';
 import { SlaText } from '@/components/ui/LiveTime';
 import { useApiQuery } from '@/hooks/useApi';
+import { isDemoMode } from '@/lib/configuration/public';
 import { DEPOTS } from '@/lib/domain/rules';
 import { prioLabel, statusMap, typeLabel } from '@/lib/domain/status-maps';
 import { fmt } from '@/lib/utilities/time';
@@ -47,7 +48,9 @@ function Select({
 function CaseFilters() {
   const f = useUi((s) => s.caseFilters);
   const set = useUi((s) => s.set);
-  const staff = useApiQuery('listStaff', {});
+  // Live mode: the AWS backend records no priority or assignment, so those filters aren't offered.
+  const live = !isDemoMode();
+  const staff = useApiQuery('listStaff', {}, { enabled: !live });
   const [q, setQ] = useState(f.q);
   const patch = (p: Partial<Filters>) => set({ caseFilters: { ...useUi.getState().caseFilters, ...p }, casePage: 25 });
   // Debounced search, as in the prototype (200 ms).
@@ -77,27 +80,31 @@ function CaseFilters() {
         opts={[['ACTIVE', 'Active'], ...Object.entries(statusMap.case).map(([k, v]) => [k, v.label] as [string, string])]}
         onChange={(v) => patch({ status: v })}
       />
-      <Select
-        id="priority"
-        label="Priority"
-        value={f.priority}
-        opts={Object.entries(prioLabel).map(([k, v]) => [k, `${k} · ${v}`])}
-        onChange={(v) => patch({ priority: v })}
-      />
+      {!live && (
+        <Select
+          id="priority"
+          label="Priority"
+          value={f.priority}
+          opts={Object.entries(prioLabel).map(([k, v]) => [k, `${k} · ${v}`])}
+          onChange={(v) => patch({ priority: v })}
+        />
+      )}
       <Select id="type" label="Case type" value={f.type} opts={Object.entries(typeLabel)} onChange={(v) => patch({ type: v })} />
       <Select id="depot" label="Depot" value={f.depot} opts={DEPOTS.map((d) => [d, d])} onChange={(v) => patch({ depot: v })} />
-      <Select
-        id="assignee"
-        label="Assignee"
-        value={f.assignee}
-        all="Anyone"
-        opts={[
-          ['me', 'Assigned to me'],
-          ['unassigned', 'Unassigned'],
-          ...(staff.data ?? []).map((s) => [s.id, s.name] as [string, string]),
-        ]}
-        onChange={(v) => patch({ assignee: v })}
-      />
+      {!live && (
+        <Select
+          id="assignee"
+          label="Assignee"
+          value={f.assignee}
+          all="Anyone"
+          opts={[
+            ['me', 'Assigned to me'],
+            ['unassigned', 'Unassigned'],
+            ...(staff.data ?? []).map((s) => [s.id, s.name] as [string, string]),
+          ]}
+          onChange={(v) => patch({ assignee: v })}
+        />
+      )}
       <button
         className="btn"
         type="button"
@@ -154,10 +161,24 @@ function CasePreview({ caseId }: { caseId: string | null }) {
           </dd>
           <dt>Priority</dt>
           <dd>
-            <span className={`prio ${c.priority}`}>{c.priority}</span> {prioLabel[c.priority]}
+            {c.untracked ? (
+              <span className="faint">Not tracked</span>
+            ) : (
+              <>
+                <span className={`prio ${c.priority}`}>{c.priority}</span> {prioLabel[c.priority]}
+              </>
+            )}
           </dd>
           <dt>Assignee</dt>
-          <dd>{c.assignee ? c.assignee.name : <span className="faint">Unassigned</span>}</dd>
+          <dd>
+            {c.untracked ? (
+              <span className="faint">Not tracked</span>
+            ) : c.assignee ? (
+              c.assignee.name
+            ) : (
+              <span className="faint">Unassigned</span>
+            )}
+          </dd>
           <dt>SLA</dt>
           <dd>
             <SlaText sla={c.sla} />

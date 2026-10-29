@@ -12,7 +12,9 @@ import type {
 } from './types';
 import { H, dayKey, endOfDay, fmt, weekdayInSydney } from '@/lib/utilities/time';
 
-export const svcName = (s: Pick<ShipmentRecord, 'serviceLevel'>) => (s.serviceLevel === 'EXPRESS' ? 'Express' : 'Standard');
+/** Service level name; live shipments without a recorded service level say so instead of defaulting to Standard. */
+export const svcName = (s: Pick<ShipmentRecord, 'serviceLevel'> & { unavailable?: readonly string[] }) =>
+  s.unavailable?.includes('service') ? 'Service not provided' : s.serviceLevel === 'EXPRESS' ? 'Express' : 'Standard';
 export const deliveredEvent = (events: TrackingEvent[]) => events.find((e) => /^Delivered/i.test(e.title));
 export const attemptEvent = (events: TrackingEvent[]) => events.find((e) => /attempt/i.test(e.title));
 export const statusWords = (status: string) => status.replace(/_/g, ' ').toLowerCase();
@@ -55,7 +57,7 @@ export function detectExceptions(s: ShipmentRecord, gap: ScanGap, carrier: Carri
       severity: 'high',
       workflow: missing ? 'MISSING' : 'DELAY',
       title: `No scan for ${gap.hours}h`,
-      detail: `${svcName(s)} limit is ${gap.thresholdHours}h. Last seen at ${s.lastLocation}.`,
+      detail: `${svcName(s)} scan check is ${gap.thresholdHours}h (an app rule, not a contracted SLA). Last scanned at ${s.lastLocation}.`,
     });
   else if (gap.level === 'risk')
     out.push({
@@ -63,7 +65,7 @@ export function detectExceptions(s: ShipmentRecord, gap: ScanGap, carrier: Carri
       severity: 'medium',
       workflow: 'DELAY',
       title: `Scan gap ${gap.hours}h of ${gap.thresholdHours}h`,
-      detail: `Breaches the ${svcName(s)} limit at ${fmt.dtShort(Date.parse(s.lastScanAt) + gap.thresholdHours * H)}.`,
+      detail: `Passes the ${gap.thresholdHours}h ${svcName(s)} scan check at ${fmt.dtShort(Date.parse(s.lastScanAt) + gap.thresholdHours * H)}.`,
     });
   if (isPastDue(s, now))
     out.push({

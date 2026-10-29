@@ -10,6 +10,17 @@ if (process.env.CDK_DEFAULT_REGION && process.env.CDK_DEFAULT_REGION !== REGION)
   );
 }
 
+// This CDK slice predates the backend that is actually deployed (account 465078122271: API 18pvkex1t4,
+// table logiresolve-dev-core, pool ap-southeast-2_36ZOu7T92). Deploying it there would collide with
+// those resources, so it refuses unless explicitly told it's a separate account.
+const DEPLOYED_BACKEND_ACCOUNT = '465078122271';
+if (process.env.CDK_DEFAULT_ACCOUNT === DEPLOYED_BACKEND_ACCOUNT && process.env.LOGIRESOLVE_ALLOW_CDK_SLICE !== 'yes') {
+  throw new Error(
+    `Account ${DEPLOYED_BACKEND_ACCOUNT} already runs the deployed LogiResolve backend. This CDK slice uses the same names ` +
+      '(logiresolve-dev-core, logiresolve-dev-api) and is not part of that deployment. Use a separate account.',
+  );
+}
+
 const app = new App();
 new LogiResolveDevStack(app, 'logiresolve-dev', {
   stackName: 'logiresolve-dev',

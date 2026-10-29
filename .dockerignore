@@ -1,0 +1,10 @@
+node_modules
+.next
+.next-live
+.next-devcheck
+.env*
+!.env.example
+test-results
+playwright-report
+reference
+backend/node_modules

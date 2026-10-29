@@ -29,6 +29,7 @@ export const CARRIER_LABEL: Record<CarrierState, string> = {
   CONGESTION: 'Depot congestion',
   WEATHER_HOLD: 'Weather hold',
   FEED_DELAYED: 'Feed delayed',
+  NOT_CONNECTED: 'No carrier feed',
 };
 
 export const RESOLUTION_CODES: Record<ResolutionCode, string> = {

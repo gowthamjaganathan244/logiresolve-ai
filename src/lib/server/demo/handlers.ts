@@ -25,7 +25,7 @@ import {
   priorityFor,
 } from '@/lib/domain/rules';
 import { nextBusinessDays, rdLabel } from '@/lib/domain/shipments';
-import { statusMap } from '@/lib/domain/status-maps';
+import { statusMap, typeLabel } from '@/lib/domain/status-maps';
 import type {
   AuditEntry,
   CaseRecord,
@@ -33,6 +33,7 @@ import type {
   CaseType,
   ContactEvent,
   ContactRecord,
+  CustomerCase,
   IntegrationItem,
   ShipmentRecord,
 } from '@/lib/domain/types';
@@ -226,6 +227,73 @@ export function hydrate(db: DemoDb) {
 
 const CALLBACK_WHEN = { ASAP: 0.25, IN_1H: 1, TOMORROW_AM: 0 } as const;
 
+/** Customers only see their own cases; anyone else's case is reported as not found. */
+function ownCase(db: DemoDb, caseId: string, x: RequestContext) {
+  const c = getC(db, caseId);
+  if (x.role === 'customer' && c.customerId !== x.user.id) fail('NOT_FOUND', `Case ${caseId} not found.`);
+  return c;
+}
+/** Customer-facing case view: milestones only, never internal notes or audit text. */
+function customerCase(c: CaseRecord): CustomerCase {
+  const req = c.customerRequests ?? {};
+  const closed = c.status === 'RESOLVED';
+  const history = [
+    { at: c.openedAt, text: 'Case opened' },
+    ...(req.redelivery ? [{ at: req.redelivery, text: 'You asked for a redelivery' }] : []),
+    ...(req.escalation ? [{ at: req.escalation, text: 'You asked for this case to be escalated' }] : []),
+    ...(closed && c.resolution ? [{ at: c.resolution.at, text: 'Case resolved' }] : []),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  return {
+    caseId: c.caseId,
+    shipmentId: c.shipmentId,
+    typeLabel: typeLabel[c.type],
+    status: c.status,
+    statusLabel: statusMap.case[c.status].label,
+    reason: c.reason,
+    openedAt: c.openedAt,
+    updatedAt: c.updatedAt,
+    redeliveryRequestedAt: req.redelivery ?? null,
+    escalationRequestedAt: req.escalation ?? null,
+    canRequestRedelivery: !closed && !req.redelivery,
+    canRequestEscalation: !closed && !req.escalation && c.status !== 'ESCALATED',
+    history,
+  };
+}
+function customerRequest(db: DemoDb, caseId: string, x: RequestContext, kind: 'redelivery' | 'escalation', note?: string) {
+  const c = ownCase(db, caseId, x);
+  if (c.status === 'RESOLVED') fail('CONFLICT', 'This case is closed. Ask about the shipment to open a new one.');
+  const req = (c.customerRequests ??= {});
+  if (req[kind])
+    fail(
+      'CONFLICT',
+      kind === 'redelivery'
+        ? 'A redelivery has already been requested for this case.'
+        : 'An escalation has already been requested for this case.',
+    );
+  if (kind === 'escalation' && c.status === 'ESCALATED') fail('CONFLICT', 'This case is already escalated.');
+  req[kind] = isoNow();
+  const who = x.role === 'customer' ? 'Customer' : actorName(x);
+  audit(
+    c,
+    who,
+    'human',
+    kind === 'redelivery'
+      ? `Redelivery requested (request only; nothing booked with the carrier)${note ? `: ${note}` : ''}`
+      : `Escalation requested for team lead review${note ? `: ${note}` : ''}`,
+    true,
+  );
+  const v = customerCase(c);
+  return {
+    caseId: c.caseId,
+    status: v.status,
+    statusLabel: v.statusLabel,
+    message:
+      kind === 'redelivery'
+        ? 'Redelivery requested. Our team will confirm a new delivery day.'
+        : 'Escalation requested. A team lead will review your case.',
+  };
+}
+
 type Handlers = { [N in EndpointName]: (db: DemoDb, p: ParsedParams<N>, x: RequestContext) => Responses[N] };
 
 export const handlers: Handlers = {
@@ -406,6 +474,9 @@ export const handlers: Handlers = {
     });
     return { caseId: c.caseId, nextUpdateBy: c.nextUpdateBy, priority: c.priority, existing: false };
   },
+  getCaseSummary: (db, { caseId }, x) => customerCase(ownCase(db, caseId, x)),
+  requestCaseRedelivery: (db, { caseId, note }, x) => customerRequest(db, caseId, x, 'redelivery', note),
+  requestCaseEscalation: (db, { caseId, note }, x) => customerRequest(db, caseId, x, 'escalation', note),
   reportDamage: (db, { shipmentId, description, photos, verification }, x) => {
     const s = getS(db, shipmentId);
     if (s.status !== 'DELIVERED') fail('CONFLICT', 'Damage can be reported once the parcel is delivered.');

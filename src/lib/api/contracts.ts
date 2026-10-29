@@ -11,6 +11,8 @@ import type {
   AssistantResponse,
   CaseLite,
   CasePage,
+  CaseRequestResult,
+  CustomerCase,
   CaseView,
   ContactLite,
   ContactView,
@@ -24,7 +26,8 @@ import type {
 } from '@/lib/domain/types';
 
 export const TRACKING_ID_RE = /^AU\d{6}$/;
-export const CASE_ID_RE = /^C-\d{5}$/;
+/** Demo cases are C-83921; cases created by the AWS backend are LR-a45e90e6c95e. */
+export const CASE_ID_RE = /^(C-\d{5}|LR-[A-Za-z0-9]{6,40})$/;
 export const CONTACT_ID_RE = /^CT-\d{4}$/;
 
 const text = (max: number) =>
@@ -37,7 +40,7 @@ const shipmentId = z
   .trim()
   .transform((v) => v.toUpperCase().replace(/\s+/g, ''))
   .pipe(z.string().regex(TRACKING_ID_RE, 'Tracking numbers start with AU followed by 6 digits, like AU938472.'));
-const caseId = z.string().regex(CASE_ID_RE, 'Case IDs look like C-83921.');
+const caseId = z.string().regex(CASE_ID_RE, 'Case IDs look like C-83921 or LR-a45e90e6c95e.');
 const contactId = z.string().regex(CONTACT_ID_RE, 'Contact IDs look like CT-7792.');
 const caseType = z.enum(['DELAY', 'MISSING', 'DAMAGED', 'REDELIVERY', 'ADDRESS']);
 const verification = z
@@ -58,8 +61,8 @@ export const schemas = {
   listShipments: z.object({
     q: optionalText(20),
     depot: optionalText(60),
-    risk: emptyToUndef(z.enum(['ON_TRACK', 'AT_RISK', 'BREACHED', 'ATTEMPTED'])),
-    carrier: emptyToUndef(z.enum(['OK', 'CONGESTION', 'WEATHER_HOLD', 'FEED_DELAYED'])),
+    risk: emptyToUndef(z.enum(['ON_TRACK', 'AT_RISK', 'BREACHED', 'ATTEMPTED', 'UNKNOWN'])),
+    carrier: emptyToUndef(z.enum(['OK', 'CONGESTION', 'WEATHER_HOLD', 'FEED_DELAYED', 'NOT_CONNECTED'])),
     service: emptyToUndef(z.enum(['EXPRESS', 'STANDARD'])),
   }),
   getCase: z.object({ caseId }),
@@ -89,6 +92,9 @@ export const schemas = {
     caseId: caseId.nullish(),
   }),
   createInvestigation: z.object({ shipmentId, type: caseType.optional(), reason: optionalText(300), verification }),
+  getCaseSummary: z.object({ caseId }),
+  requestCaseRedelivery: z.object({ caseId, note: optionalText(300) }),
+  requestCaseEscalation: z.object({ caseId, note: optionalText(300) }),
   reportDamage: z.object({
     shipmentId,
     description: optionalText(300),
@@ -235,6 +241,9 @@ export interface Responses {
   getAnalytics: AnalyticsData;
   sendAssistantMessage: AssistantResponse;
   createInvestigation: CaseCreated;
+  getCaseSummary: CustomerCase;
+  requestCaseRedelivery: CaseRequestResult;
+  requestCaseEscalation: CaseRequestResult;
   reportDamage: CaseCreated;
   requestRedelivery: RedeliveryBooked;
   requestAddressChange: { caseId: string; nextUpdateBy: string };

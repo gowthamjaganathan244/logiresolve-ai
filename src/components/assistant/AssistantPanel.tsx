@@ -243,6 +243,11 @@ function ProposedActionCard({
         {(open || bad) && (
           <ActionInputs pa={pa} form={form} setForm={setForm} shipment={shipment} invalid={bad && /postcode/i.test(m.err ?? '')} />
         )}
+        {open && m.res.verified?.proposalSource === 'app-rules' && (
+          <p className="faint" style={{ fontSize: 12, marginTop: 8 }}>
+            Suggested by LogiResolve rules from your verified shipment and case records, not by the AI. Nothing changes until you confirm.
+          </p>
+        )}
         {open && (
           <div className="row" style={{ marginTop: 10 }}>
             <button className="btn btn-primary btn-sm" type="button" onClick={() => onApprove(form)}>
@@ -365,9 +370,11 @@ function Message({
     );
   const r = m.res;
   const blocked = r.guardrail.action === 'BLOCKED';
+  const v = r.verified;
+  if (v) return <LiveMessage m={m} shipment={shipment} onApprove={onApprove} onDismiss={onDismiss} />;
   return (
     <div className="msg-ai">
-      <p className="lead">{r.summary}</p>
+      <p className="lead answer-text">{r.summary}</p>
       {blocked && (
         <div className="sec guard">
           <div className="sec-h">
@@ -381,45 +388,170 @@ function Message({
           </div>
         </div>
       )}
-      <div className="sec">
-        <div className="sec-h">
-          <Icon name="doc" />
-          Facts from tracking
+      {r.facts.length > 0 && (
+        <div className="sec">
+          <div className="sec-h">
+            <Icon name="doc" />
+            Facts from tracking
+          </div>
+          <div className="sec-b">
+            <ul className="facts">
+              {r.facts.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <div className="sec-b">
-          <ul className="facts">
-            {r.facts.map((f) => (
-              <li key={f}>{f}</li>
-            ))}
-          </ul>
-        </div>
-      </div>
-      <PolicyResultCard p={r.policy} retrieval={r.retrieval} />
+      )}
+      {r.policy && <PolicyResultCard p={r.policy} retrieval={r.retrieval} />}
       {r.proposedAction && !m.done && (
         <ProposedActionCard m={m} shipment={shipment} onApprove={(f) => onApprove(m.id, f)} onDismiss={() => onDismiss(m.id)} />
       )}
       {m.done && <CompletedCard r={m.done} />}
-      {r.escalation?.recommended && !m.done && (
-        <div className="sec esc">
-          <div className="sec-h">
-            <Icon name="user" />A person decides this
-          </div>
-          <div className="sec-b">
-            {r.escalation.reason}
-            <div className="muted" style={{ marginTop: 4, fontSize: 12 }}>
-              Specialists are available 8am to 8pm AEDT, 7 days.
-            </div>
-          </div>
-        </div>
-      )}
+      {r.escalation?.recommended && !m.done && <EscalationNote reason={r.escalation.reason} />}
       <div className="wf-tag">
-        {statusMap && r.workflow.steps.length
+        {r.workflow.steps.length
           ? `${labelFor(r.workflow.type)} · step ${r.workflow.step + 1} of ${r.workflow.steps.length}: ${r.workflow.steps[r.workflow.step]}`
           : ''}
         {r.generatedBy === 'demo-rules' ? ' · rule-based demo response' : ''}
       </div>
     </div>
   );
+}
+
+function EscalationNote({ reason }: { reason: string }) {
+  return (
+    <div className="sec esc">
+      <div className="sec-h">
+        <Icon name="user" />A person decides this
+      </div>
+      <div className="sec-b">
+        {reason}
+        <div className="muted" style={{ marginTop: 4, fontSize: 12 }}>
+          Specialists are available 8am to 8pm AEDT, 7 days.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A verified case: monospace ID and a status badge coloured by what the status means. */
+export function CaseChip({ caseId, status, label }: { caseId: string; status: string; label: string }) {
+  return (
+    <span className="case-chip">
+      <span className="mono">{caseId}</span>
+      <span className={`pill ${caseTone(status)}`}>{label}</span>
+    </span>
+  );
+}
+
+/**
+ * Live (AgentCore) reply: one answer bubble; a short note only when the AI's text was withheld; the
+ * customer's choices (proposed action, escalation); and one collapsed "Details" section holding the
+ * verified shipment facts, case records and where the answer came from.
+ */
+function LiveMessage({
+  m,
+  shipment,
+  onApprove,
+  onDismiss,
+}: {
+  m: Extract<AssistantMsg, { role: 'ai' }>;
+  shipment: ShipmentView;
+  onApprove: (id: string, f: ActionForm) => void;
+  onDismiss: (id: string) => void;
+}) {
+  const r = m.res;
+  const v = r.verified!;
+  const withheld = v.summaryReason && v.summaryReason !== 'eta-question';
+  const source =
+    v.summarySource === 'agent'
+      ? 'AI answer from the LogiResolve agent (Amazon Bedrock AgentCore), checked against your records'
+      : v.summaryReason === 'eta-question'
+        ? 'Answered from your shipment record. Delivery dates are never estimated by the AI.'
+        : SUMMARY_NOTE[v.summaryReason ?? 'empty'];
+  const caseLine = !v.caseStatusChecked
+    ? 'cases not checked'
+    : v.cases.length
+      ? `${v.cases.length} case${v.cases.length === 1 ? '' : 's'}`
+      : 'no cases';
+  return (
+    <div className="msg-ai">
+      <div className="bubble">
+        <p className="answer-text">{r.summary}</p>
+      </div>
+      {withheld && (
+        <p className="msg-note">
+          <Icon name="shield" />
+          {SUMMARY_SHORT[v.summaryReason!]}
+        </p>
+      )}
+      {r.proposedAction && !m.done && (
+        <ProposedActionCard m={m} shipment={shipment} onApprove={(f) => onApprove(m.id, f)} onDismiss={() => onDismiss(m.id)} />
+      )}
+      {m.done && <CompletedCard r={m.done} />}
+      {r.escalation?.recommended && !m.done && <EscalationNote reason={r.escalation.reason} />}
+      <details className="msg-details">
+        <summary>
+          Details <span className="faint">· shipment record · {caseLine}</span>
+        </summary>
+        <div className="msg-details-b">
+          {r.facts.length > 0 && (
+            <ul className="facts">
+              {r.facts.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          )}
+          {v.caseStatusChecked && v.cases.length > 0 && (
+            <div className="case-chips">
+              {v.cases.map((c) => (
+                <CaseChip key={c.caseId} caseId={c.caseId} status={c.status} label={c.statusLabel} />
+              ))}
+            </div>
+          )}
+          {!v.caseStatusChecked && (
+            <p className="muted">Case status wasn’t checked for this answer. “Your cases” shows the current status.</p>
+          )}
+          {v.agentReply && (
+            <p className="answer-text">
+              <span className="faint">AI’s reply: </span>
+              {v.agentReply}
+            </p>
+          )}
+          <p className="faint">{source}</p>
+        </div>
+      </details>
+    </div>
+  );
+}
+type Reason = NonNullable<NonNullable<AssistantResponse['verified']>['summaryReason']>;
+/** One line under the answer when the AI's own text was withheld. */
+const SUMMARY_SHORT: Record<Reason, string> = {
+  'eta-question': '',
+  filtered: 'Answered from your records: the AI’s reply conflicted with them.',
+  empty: 'Answered from your records: the AI didn’t reply.',
+  'unverified-date': 'Answered from your records: the AI mentioned a date that isn’t on file.',
+  'unknown-case': 'Answered from your records: the AI mentioned a case that isn’t linked to this shipment.',
+  'unverified-action': 'Answered from your records: the AI described an action or outcome that isn’t on file.',
+};
+const SUMMARY_NOTE: Record<Reason, string> = {
+  'eta-question': 'Dates come straight from your shipment record. The assistant doesn’t estimate delivery dates.',
+  filtered: 'The AI’s answer conflicted with the verified records, so it was withheld. This summary comes from the records only.',
+  empty: 'The AI didn’t return an answer. This summary comes from the verified records only.',
+  'unverified-date':
+    'The AI’s answer mentioned a date that isn’t in your shipment record, so it was withheld. This summary comes from the records only.',
+  'unknown-case':
+    'The AI’s answer mentioned a case that isn’t linked to this shipment, so it was withheld. This summary comes from the records only.',
+  'unverified-action':
+    'The AI’s answer described an action or case outcome that your records don’t show, so it was withheld. This summary comes from the records only.',
+};
+/** Badge colour for a backend case status. */
+function caseTone(status: string) {
+  const s = status.toUpperCase();
+  if (/RESOLVED|CLOSED|COMPLETED|DELIVERED/.test(s)) return 'ok';
+  if (/ESCALAT|EXCEPTION|FAILED|REJECTED/.test(s)) return 'warn';
+  return 'info';
 }
 const labelFor = (t: string) =>
   ({ DELAY: 'Delayed shipment', MISSING: 'Missing parcel', DAMAGED: 'Damaged parcel', REDELIVERY: 'Redelivery', ADDRESS: 'Address issue' })[
@@ -448,7 +580,7 @@ function AssistantIntro({ s, onAsk }: { s: ShipmentView; onAsk: (q: string) => v
                   ? 'I missed the delivery, can I get it redelivered?'
                   : e.kind === 'ADDRESS'
                     ? 'I need to update the delivery address'
-                    : 'Why hasn’t my parcel moved?',
+                    : 'Why hasn’t my tracking updated?',
               )
             }
           >
@@ -482,7 +614,11 @@ function PrivacyModal({ onClose }: { onClose: () => void }) {
             You’re chatting with an automated assistant, not a person. It reads your shipment’s tracking record and our delivery policies to
             answer.
           </li>
-          <li>We keep this conversation with your shipment so a specialist can pick it up without asking you to repeat yourself.</li>
+          {isDemoMode() ? (
+            <li>We keep this conversation with your shipment so a specialist can pick it up without asking you to repeat yourself.</li>
+          ) : (
+            <li>Your message and shipment number are sent to the LogiResolve agent on Amazon Bedrock in the Sydney region to answer it.</li>
+          )}
           <li>The assistant can’t approve refunds or claims. People on our claims team make those decisions.</li>
           <li>Only LogiResolve staff working on your shipment can see your messages. They aren’t used to train public AI models.</li>
           <li>You can ask for a person at any time, and you can ask us to access or correct your information.</li>
@@ -524,7 +660,7 @@ export function AssistantPanel({ shipment, caseId: serverCaseId }: { shipment: S
   const chips = caseId
     ? ['What’s the latest?', 'Can I get a refund?', 'Speak to a person']
     : s.scanGap.level === 'breach'
-      ? ['Why hasn’t it moved?', 'Can I get a refund?', 'Speak to a person']
+      ? ['Why no tracking update?', 'Can I get a refund?', 'Speak to a person']
       : s.status === 'DELIVERED'
         ? ['It arrived damaged', 'It says delivered but it isn’t here', 'Speak to a person']
         : s.status === 'DELIVERY_ATTEMPTED'
@@ -550,8 +686,8 @@ export function AssistantPanel({ shipment, caseId: serverCaseId }: { shipment: S
           </div>
         </div>
         {caseId && (
-          <span className="pill accent plain mono" style={{ marginLeft: 'auto' }}>
-            {caseId}
+          <span className="as-case" title="Open case for this shipment">
+            Case <span className="mono">{caseId}</span>
           </span>
         )}
       </div>
@@ -601,9 +737,8 @@ export function AssistantPanel({ shipment, caseId: serverCaseId }: { shipment: S
           <Icon name="bot" />
           <span>
             {isDemoMode()
-              ? 'You’re chatting with a rule-based demo assistant (no AI model is connected). '
-              : 'You’re chatting with an AI assistant. '}
-            It can’t approve refunds or claims. Messages are kept with your shipment.{' '}
+              ? 'You’re chatting with a rule-based demo assistant (no AI model is connected). It can’t approve refunds or claims. Messages are kept with your shipment. '
+              : 'You’re chatting with an AI assistant. AI answers can be wrong; verified case records come from our case database. It can’t approve refunds or claims. '}
             <button className="link" type="button" onClick={() => setPrivacy(true)}>
               How we use your messages
             </button>

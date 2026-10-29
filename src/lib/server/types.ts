@@ -9,8 +9,10 @@ export interface RequestContext {
   user: DemoUser;
   requestId: string;
   idempotencyKey?: string;
-  /** Live mode: the caller's access token, forwarded to API Gateway. Never logged. */
-  accessToken?: string;
+  /** Live mode: the caller's verified Cognito ID token, forwarded to API Gateway's Cognito authorizer. Never logged. */
+  idToken?: string;
+  /** Live mode: stable caller key (Cognito sub) for idempotent replays. */
+  principal?: string;
 }
 
 /**

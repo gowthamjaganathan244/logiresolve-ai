@@ -16,6 +16,11 @@ interface Props {
   onClearFilters?: () => void;
 }
 
+/** Live cases show the AWS backend's own status wording. */
+function CaseStatus({ c }: { c: CaseLite }) {
+  return c.statusLabel ? <span className="pill plain">{c.statusLabel}</span> : <StatusPill kind="case" value={c.status} />;
+}
+
 export function CaseTable({ list, compact, selected, onSelect, onClearFilters }: Props) {
   const router = useRouter();
   const open = (id: string) => router.push(`/ops/cases/${id}`);
@@ -40,6 +45,8 @@ export function CaseTable({ list, compact, selected, onSelect, onClearFilters }:
         }
       />
     );
+  // Live mode: priority, assignment and SLA aren't recorded, so those columns are left out rather than shown empty.
+  const tracked = !list.every((c) => c.untracked);
   return (
     <>
       <div className="tbl-wrap cards-on-mobile">
@@ -47,11 +54,11 @@ export function CaseTable({ list, compact, selected, onSelect, onClearFilters }:
           <thead>
             <tr>
               <th>Case</th>
-              <th>Priority</th>
+              {tracked && <th>Priority</th>}
               <th>Reason</th>
               {!compact && <th>Type</th>}
-              <th>Assignee</th>
-              <th>SLA</th>
+              {tracked && <th>Assignee</th>}
+              {tracked && <th>SLA</th>}
               <th>Status</th>
               {!compact && <th>Updated</th>}
             </tr>
@@ -68,7 +75,7 @@ export function CaseTable({ list, compact, selected, onSelect, onClearFilters }:
                 onDoubleClick={() => onSelect && open(c.caseId)}
                 onKeyDown={(e) => onKey(e, c.caseId)}
               >
-                <td>
+                <td style={{ whiteSpace: 'nowrap' }}>
                   <div className="mono" style={{ fontWeight: 500 }}>
                     {c.caseId}
                   </div>
@@ -76,9 +83,9 @@ export function CaseTable({ list, compact, selected, onSelect, onClearFilters }:
                     {c.shipmentId}
                   </div>
                 </td>
-                <td>
-                  <span className={`prio ${c.priority}`}>{c.priority}</span>
-                </td>
+                {tracked && (
+                  <td>{c.untracked ? <span className="faint">—</span> : <span className={`prio ${c.priority}`}>{c.priority}</span>}</td>
+                )}
                 <td>
                   <div className="reason">{c.reason}</div>
                   <div className="faint" style={{ fontSize: 11.5 }}>
@@ -86,12 +93,16 @@ export function CaseTable({ list, compact, selected, onSelect, onClearFilters }:
                   </div>
                 </td>
                 {!compact && <td style={{ whiteSpace: 'nowrap' }}>{typeLabel[c.type]}</td>}
-                <td style={{ whiteSpace: 'nowrap' }}>{c.assignee ? c.assignee.name : <span className="faint">Unassigned</span>}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>
-                  <SlaText sla={c.sla} />
-                </td>
+                {tracked && (
+                  <td style={{ whiteSpace: 'nowrap' }}>{c.assignee ? c.assignee.name : <span className="faint">Unassigned</span>}</td>
+                )}
+                {tracked && (
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <SlaText sla={c.sla} />
+                  </td>
+                )}
                 <td>
-                  <StatusPill kind="case" value={c.status} />
+                  <CaseStatus c={c} />
                 </td>
                 {!compact && (
                   <td className="muted num" style={{ whiteSpace: 'nowrap' }}>
@@ -118,13 +129,19 @@ export function CaseTable({ list, compact, selected, onSelect, onClearFilters }:
                 <span className="mono" style={{ fontWeight: 500 }}>
                   {c.caseId}
                 </span>
-                <span className={`prio ${c.priority}`}>{c.priority}</span>
+                {!c.untracked && <span className={`prio ${c.priority}`}>{c.priority}</span>}
               </span>
-              <StatusPill kind="case" value={c.status} />
+              <CaseStatus c={c} />
             </span>
             <span style={{ display: 'block', fontSize: 13 }}>{c.reason}</span>
             <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-              {c.shipmentId} · {c.assignee ? c.assignee.name : 'Unassigned'} · <SlaText sla={c.sla} />
+              {c.shipmentId}
+              {c.untracked ? null : (
+                <>
+                  {' '}
+                  · {c.assignee ? c.assignee.name : 'Unassigned'} · <SlaText sla={c.sla} />
+                </>
+              )}
             </span>
           </button>
         ))}

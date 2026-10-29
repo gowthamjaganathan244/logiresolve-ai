@@ -10,3 +10,5 @@ playwright-report
 test-results
 coverage
 .DS_Store
+/.next-live/
+/.next-devcheck/

@@ -51,6 +51,15 @@ function Filters() {
   );
 }
 
+function NotTracked({ body }: { body: string }) {
+  return (
+    <div className="nt-block">
+      <span className="nt">Not tracked</span>
+      <p className="muted">{body}</p>
+    </div>
+  );
+}
+
 export function AnalyticsView() {
   const f = useUi((s) => s.analytics);
   const now = useNow();
@@ -75,7 +84,16 @@ export function AnalyticsView() {
   const labels = D.map((d) => d.label);
   const m = A.metrics;
   const top = A.byType.find((r) => r[1] > 0);
-  const L = (title: string, vals: number[], o: { step: number; unit?: string }, note: string) => (
+  // Live mode lists what the AWS backend doesn't record; those show "Not tracked" instead of zero lines.
+  const nt = (k: NonNullable<typeof A.untracked>[number]) => !!A.untracked?.includes(k);
+  const live = !!A.untracked;
+  const L = (
+    title: string,
+    vals: number[],
+    o: { step: number; unit?: string },
+    note: string,
+    untracked?: NonNullable<typeof A.untracked>[number],
+  ) => (
     <section className="card">
       <div className="card-head">
         <h2>{title}</h2>
@@ -84,7 +102,11 @@ export function AnalyticsView() {
         </span>
       </div>
       <div style={{ padding: '10px 14px 6px' }}>
-        <LineChart vals={vals} labels={labels} {...o} label={title} />
+        {untracked && nt(untracked) ? (
+          <NotTracked body="The AWS backend doesn’t record this measure." />
+        ) : (
+          <LineChart vals={vals} labels={labels} {...o} label={title} />
+        )}
       </div>
     </section>
   );
@@ -97,18 +119,26 @@ export function AnalyticsView() {
         <MetricCard
           label="Open / resolved"
           value={`${A.open} / ${A.resolved}`}
-          sub={`${A.slaBreaches} breached SLA`}
+          sub={nt('slaBreaches') ? 'SLA not tracked' : `${A.slaBreaches} breached SLA`}
           tone={A.slaBreaches ? 'warn' : ''}
         />
-        <MetricCard
-          label="AI resolution"
-          value={`${pct(A.aiResolved, A.resolved)}%`}
-          sub={`${A.aiResolved} of ${A.resolved} resolved, demo rules`}
-        />
+        {nt('aiResolved') ? (
+          <MetricCard label="AI resolution" value={<span className="nt">Not tracked</span>} sub="No AI-resolution records in the backend" />
+        ) : (
+          <MetricCard
+            label="AI resolution"
+            value={`${pct(A.aiResolved, A.resolved)}%`}
+            sub={`${A.aiResolved} of ${A.resolved} resolved, demo rules`}
+          />
+        )}
         <MetricCard
           label="Escalations"
           value={`${A.escalationPct}%`}
-          sub={`${A.escalations} cases · avg resolution ${fmt.hours(m.avgResolutionH)}`}
+          sub={
+            nt('avgResH')
+              ? `${A.escalations} cases with an escalation status`
+              : `${A.escalations} cases · avg resolution ${fmt.hours(m.avgResolutionH)}`
+          }
         />
       </div>
       <div className="ops-grid an-grid">
@@ -157,24 +187,28 @@ export function AnalyticsView() {
           D.map((d) => d.aiRate),
           { step: 10, unit: '%' },
           'Resolved without a person, by day',
+          'aiRate',
         )}
         {L(
           'Escalation rate',
           D.map((d) => d.escRate),
           { step: 5, unit: '%' },
           'Share of new cases escalated',
+          'escRate',
         )}
         {L(
           'Average resolution time',
           D.map((d) => d.avgResH),
           { step: 2, unit: 'h' },
           'Cases resolved that day',
+          'avgResH',
         )}
         {L(
           'Customer sentiment',
           D.map((d) => d.sentiment),
           { step: 10 },
           'Net score, supporting signal only',
+          'sentiment',
         )}
         <section className="card">
           <div className="card-head">
@@ -191,7 +225,8 @@ export function AnalyticsView() {
           <div className="card-head">
             <h2>Shipment status</h2>
             <span className="muted" style={{ fontSize: 12 }}>
-              All demo shipments{f.depot ? ` at ${f.depot}` : ''}
+              {live ? 'All shipments in DynamoDB' : 'All demo shipments'}
+              {f.depot ? ` at ${f.depot}` : ''}
             </span>
           </div>
           <div className="card-pad">
@@ -202,19 +237,23 @@ export function AnalyticsView() {
           <div className="card-head">
             <h2>Contact centre</h2>
             <span className="muted" style={{ fontSize: 12 }}>
-              Simulated Connect contacts
+              {nt('contacts') ? 'Amazon Connect isn’t connected' : 'Simulated Connect contacts'}
             </span>
           </div>
           <div className="card-pad">
-            <HBars
-              rows={[
-                ['Waiting in queue', A.contacts.queued],
-                ['Handled (ended, transferred or in wrap-up)', A.contacts.handled],
-                ['Transferred', A.contacts.transferred],
-                ['Voice', A.contacts.voice],
-                ['Chat', A.contacts.chat],
-              ]}
-            />
+            {nt('contacts') ? (
+              <NotTracked body="No contact-centre records exist in the AWS backend." />
+            ) : (
+              <HBars
+                rows={[
+                  ['Waiting in queue', A.contacts.queued],
+                  ['Handled (ended, transferred or in wrap-up)', A.contacts.handled],
+                  ['Transferred', A.contacts.transferred],
+                  ['Voice', A.contacts.voice],
+                  ['Chat', A.contacts.chat],
+                ]}
+              />
+            )}
           </div>
         </section>
         <section className="card">
@@ -225,7 +264,7 @@ export function AnalyticsView() {
             </span>
           </div>
           <div className="card-pad">
-            <HBars rows={A.byChannel} />
+            {nt('byChannel') ? <NotTracked body="Cases in DynamoDB don’t record a channel." /> : <HBars rows={A.byChannel} />}
           </div>
         </section>
         <section className="card card-pad an-wide">
@@ -236,9 +275,21 @@ export function AnalyticsView() {
                 {top[0]} is the largest group at {pct(top[1], A.total)}% of exceptions.
               </li>
             )}
-            <li>Damage and missing-parcel cases always go to a person, so they never count as AI-resolved.</li>
-            <li>“AI-resolved” in demo mode means closed by the rule-based demo assistant. No AI model is connected.</li>
-            <li>Sentiment comes from customer messages and is not used to set priority.</li>
+            {live ? (
+              <>
+                <li>Every figure is counted from the cases and shipments the staff API returns from DynamoDB.</li>
+                <li>
+                  SLA, AI resolution, resolution time, sentiment, channel and contact-centre data aren’t recorded, so they show “Not
+                  tracked”.
+                </li>
+              </>
+            ) : (
+              <>
+                <li>Damage and missing-parcel cases always go to a person, so they never count as AI-resolved.</li>
+                <li>“AI-resolved” in demo mode means closed by the rule-based demo assistant. No AI model is connected.</li>
+                <li>Sentiment comes from customer messages and is not used to set priority.</li>
+              </>
+            )}
             <li>
               Today ({labels.at(-1)}) is a partial day up to {now ? fmt.t(now) : '—'} AEDT.
             </li>

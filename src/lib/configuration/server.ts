@@ -16,6 +16,8 @@ const optional = z.preprocess((v) => (v === '' ? undefined : v), z.string().opti
 const schema = z.object({
   LOGIRESOLVE_API_BASE_URL: optionalUrl,
   LOGIRESOLVE_API_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
+  /** How the ID token is sent: raw (API Gateway REST Cognito authorizer, default) or bearer. */
+  LOGIRESOLVE_API_AUTH_SCHEME: z.enum(['raw', 'bearer']).default('raw'),
   AWS_REGION: z.string().default('ap-southeast-2'),
   COGNITO_USER_POOL_ID: optional,
   COGNITO_CLIENT_ID: optional,

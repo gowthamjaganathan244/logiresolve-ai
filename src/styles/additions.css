@@ -170,3 +170,161 @@ a.link,
 .bar-legend i.dim {
   opacity: 0.35;
 }
+
+/* sign-in (live mode: Amazon Cognito; demo mode: role picker) */
+.login-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0 48px;
+}
+.login-card {
+  width: 100%;
+  max-width: 440px;
+}
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+.login-form .btn-lg {
+  justify-content: center;
+}
+.login-form .link {
+  align-self: flex-start;
+}
+.secret-code {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--neutral-soft);
+  font-size: 13px;
+  word-break: break-all;
+  user-select: all;
+}
+.nav-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+}
+/* live mode: operations screens still served by demonstration data */
+.live-banner {
+  margin-bottom: 16px;
+}
+@media (max-width: 720px) {
+  .nav-user .hide-sm {
+    display: none;
+  }
+}
+
+/* tracking page: the shipment's cases */
+.case-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.case-item {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.case-detail {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.case-detail .facts {
+  margin-top: 6px;
+}
+/* assistant: records verified by the backend (live mode) */
+.verified-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.verified-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  font-size: 12.5px;
+}
+.answer-text {
+  white-space: pre-line;
+}
+
+/* live mode: top-right profile menu */
+.profile {
+  position: relative;
+  margin-left: 6px;
+}
+.profile-btn {
+  gap: 8px;
+}
+.avatar.sm {
+  width: 22px;
+  height: 22px;
+  font-size: 10.5px;
+}
+.profile-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 80;
+  width: 260px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--glass-strong);
+}
+.profile-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.profile-signout {
+  justify-content: center;
+}
+@media (max-width: 720px) {
+  .profile-btn .hide-sm {
+    display: none;
+  }
+}
+.login-roles {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.login-roles legend {
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+.login-roles .role-grid {
+  grid-template-columns: 1fr 1fr;
+}
+.login-roles .role-opt:focus-within {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.login-roles .role-opt[data-on='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.profile-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.profile-roles > div {
+  flex-basis: 100%;
+}

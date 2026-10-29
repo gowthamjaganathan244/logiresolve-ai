@@ -7,7 +7,10 @@ import { ROLES, permForPath, type Permission } from '@/lib/domain/roles';
 import { BrandMark, Icon, type IconName } from '@/components/ui/Icon';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { DemoClock } from '@/components/ui/LiveTime';
+import { isDemoMode } from '@/lib/configuration/public';
 import { useSession } from '@/providers/SessionProvider';
+import { ProfileMenu } from './ProfileMenu';
+import { SiteFooter } from './SiteFooter';
 import { SkipLink } from './SkipLink';
 import { useUi } from '@/stores/ui-store';
 
@@ -23,8 +26,8 @@ const NAV: [string, IconName, string, Permission, CountKey?][] = [
 
 const TITLES: [RegExp, string, string][] = [
   [/^\/ops$/, 'Overview', 'Exceptions across all depots'],
-  [/^\/ops\/agent$/, 'Agent workspace', 'Amazon Connect calls and chats (simulated)'],
-  [/^\/ops\/monitor$/, 'Shipment monitoring', 'Scan gaps, SLA risk and carrier status'],
+  [/^\/ops\/agent$/, 'Agent workspace', isDemoMode() ? 'Amazon Connect calls and chats (simulated)' : 'Open cases and shipment lookup'],
+  [/^\/ops\/monitor$/, 'Shipment monitoring', isDemoMode() ? 'Scan gaps, SLA risk and carrier status' : 'Scan gaps and exceptions'],
   [/^\/ops\/cases$/, 'Cases', 'Search, filter and triage'],
   [/^\/ops\/cases\/[^/]+$/, 'Case', ''],
   [/^\/ops\/analytics$/, 'Analytics', 'Operational trends'],
@@ -36,7 +39,8 @@ function OpsSidebar() {
   const { role, user, can } = useSession();
   const drawer = useUi((s) => s.drawer);
   const set = useUi((s) => s.set);
-  const metrics = useApiQuery('getMetrics', {}, { enabled: can('ops.view'), refetchInterval: 30_000 });
+  // Live: the counts come from the operations summary, which only leads and administrators may read.
+  const metrics = useApiQuery('getMetrics', {}, { enabled: can(isDemoMode() ? 'ops.view' : 'ops.summary'), refetchInterval: 30_000 });
   const active = path.startsWith('/ops/cases') ? '/ops/cases' : path;
   return (
     <aside className={`rail${drawer ? ' open' : ''}`} id="rail" aria-label="Operations">
@@ -80,16 +84,29 @@ function OpsSidebar() {
         <Icon name="chat" />
         <span>Support hub</span>
       </Link>
-      <button className="rail-foot" type="button" onClick={() => set({ demoMenu: !useUi.getState().demoMenu })}>
-        <span className="avatar" aria-hidden="true">
-          {user.initials}
-        </span>
-        <span style={{ minWidth: 0, textAlign: 'left' }}>
-          <span style={{ display: 'block', color: '#fff', fontWeight: 500 }}>{user.name}</span>
-          <span style={{ display: 'block' }}>{ROLES[role].label}</span>
-          <span className="sr">, switch demo role</span>
-        </span>
-      </button>
+      {isDemoMode() ? (
+        <button className="rail-foot" type="button" onClick={() => set({ demoMenu: !useUi.getState().demoMenu })}>
+          <span className="avatar" aria-hidden="true">
+            {user.initials}
+          </span>
+          <span style={{ minWidth: 0, textAlign: 'left' }}>
+            <span style={{ display: 'block', color: '#fff', fontWeight: 500 }}>{user.name}</span>
+            <span style={{ display: 'block' }}>{ROLES[role].label}</span>
+            <span className="sr">, switch demo role</span>
+          </span>
+        </button>
+      ) : (
+        <div className="rail-foot">
+          <span className="avatar" aria-hidden="true">
+            {user.initials}
+          </span>
+          <span style={{ minWidth: 0, textAlign: 'left' }}>
+            <span style={{ display: 'block', color: '#fff', fontWeight: 500 }}>{user.name}</span>
+            <span style={{ display: 'block' }}>{ROLES[role].label} · Cognito</span>
+          </span>
+        </div>
+      )}
+      <SiteFooter className="rail-credit" />
     </aside>
   );
 }
@@ -122,6 +139,7 @@ function OpsTopBar() {
       <span className="sub">{sub}</span>
       <DemoClock />
       <ThemeToggle />
+      {!isDemoMode() && <ProfileMenu />}
     </header>
   );
 }

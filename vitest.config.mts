@@ -15,6 +15,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/tests/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // Real-AWS checks run only via npm run test:aws.
+    exclude: ['src/tests/aws/**', 'node_modules/**'],
     env: { TZ: 'Australia/Sydney' },
   },
 });

@@ -51,6 +51,13 @@ async function batch(doc: DynamoDBDocumentClient, table: string, requests: Recor
 
 export async function seedTable(table: string, opts: { reset?: boolean; client?: DynamoDBClient } = {}) {
   if (!/-dev-core$/.test(table)) throw new Error(`Refusing to seed ${table}: only *-dev-core tables can be seeded.`);
+  // The deployed backend's table has the same name and holds its own synthetic records. Seeding (and
+  // especially --reset, which deletes every item) is only for a table this CDK slice created.
+  if (process.env.LOGIRESOLVE_ALLOW_CDK_SLICE !== 'yes')
+    throw new Error(
+      `Refusing to seed ${table}: the deployed LogiResolve backend uses a table with this name. ` +
+        'Set LOGIRESOLVE_ALLOW_CDK_SLICE=yes only in a separate account that runs this CDK slice.',
+    );
   const doc = DynamoDBDocumentClient.from(opts.client ?? new DynamoDBClient({ region: 'ap-southeast-2' }), {
     marshallOptions: { removeUndefinedValues: true },
   });

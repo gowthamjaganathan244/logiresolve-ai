@@ -2,10 +2,10 @@ import type { NextRequest } from 'next/server';
 import { ENDPOINTS, matchEndpoint } from '@/lib/api/endpoints';
 import { schemas } from '@/lib/api/contracts';
 import { ApiFailure } from '@/lib/api/result';
-import { ROLE_COOKIE, sessionFromCookieValue } from '@/lib/auth/session';
+import { ROLE_COOKIE, liveSession, sessionFromCookieValue } from '@/lib/auth/session';
 import { publicConfig } from '@/lib/configuration/public';
-import { serverConfig } from '@/lib/configuration/server';
-import { getBackend } from '@/lib/server/backend';
+import { PERM_LABEL, ROLES, hasPerm } from '@/lib/domain/roles';
+import { backendFor, routeFor, type Route } from '@/lib/server/backend';
 import { csrfProblem, err, logRequest, newRequestId, ok } from '@/lib/server/http';
 import type { RequestContext } from '@/lib/server/types';
 
@@ -17,10 +17,10 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
   const requestId = newRequestId(req.headers.get('x-request-id'));
   const { path } = await params;
   const apiPath = '/' + path.map(encodeURIComponent).join('/');
-  const backend = getBackend();
+  let route: Route = publicConfig.appMode === 'demo' ? 'demo' : 'unavailable';
   const meta = (endpoint: string) => ({
-    source: backend.source,
-    simulated: backend.source !== 'live',
+    source: route === 'live' ? ('live' as const) : ('demo' as const),
+    simulated: route !== 'live',
     requestId,
     endpoint,
     latencyMs: Math.round(performance.now() - t0),
@@ -37,17 +37,35 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
   const hit = matchEndpoint(req.method, apiPath);
   if (!hit) return respond(`${req.method} ${apiPath}`, (m) => err('NOT_FOUND', 'No such API route.', m));
   const endpoint = `${hit.def.method} ${apiPath}`;
+  route = routeFor(hit.name);
+  const backend = backendFor(route);
 
-  const session = sessionFromCookieValue(req.cookies.get(ROLE_COOKIE)?.value);
-  const accessToken = publicConfig.appMode === 'live' ? req.cookies.get(serverConfig().SESSION_COOKIE_NAME)?.value : undefined;
-  if (!session && publicConfig.appMode === 'demo') return respond(endpoint, (m) => err('UNAUTHENTICATED', 'Sign in to continue.', m));
-  // Live mode without a verified session: anonymous customer context. The live backend still requires a token for protected routes.
+  // Demo: role-switcher cookie. Live: a sealed Cognito session whose ID token verifies; no anonymous access
+  // (every route of the deployed API sits behind the Cognito authorizer).
+  const session =
+    publicConfig.appMode === 'demo'
+      ? sessionFromCookieValue(req.cookies.get(ROLE_COOKIE)?.value)
+      : await liveSession((n) => req.cookies.get(n)?.value);
+  if (!session) return respond(endpoint, (m) => err('UNAUTHENTICATED', 'Sign in to continue.', m));
+  if (route === 'unavailable')
+    return respond(
+      endpoint,
+      (m) => err('NOT_CONFIGURED', 'Not connected in live mode: the AWS backend has no API for this yet. No demo data is shown.', m),
+      session.role,
+    );
+  // Live: the active role (verified against cognito:groups) must hold the endpoint's permission before
+  // anything is sent to AWS; the staff Lambda checks the token's groups again.
+  const perm = 'perm' in hit.def ? hit.def.perm : undefined;
+  if (route === 'live' && perm && !hasPerm(session.role, perm))
+    return respond(endpoint, (m) => err('FORBIDDEN', `${ROLES[session.role].label}s can’t ${PERM_LABEL[perm]}.`, m), session.role);
   const ctx: RequestContext = {
-    role: session?.role ?? 'customer',
-    user: session?.user ?? { id: 'ANONYMOUS', name: 'Anonymous', title: 'Visitor', initials: '?' },
+    role: session.role,
+    // Demo data is keyed by the role's demo persona; live requests carry the real Cognito user.
+    user: route === 'live' ? session.user : ROLES[session.role].user,
     requestId,
     idempotencyKey: req.headers.get('idempotency-key')?.slice(0, 80) || undefined,
-    accessToken,
+    idToken: route === 'live' ? session.idToken : undefined,
+    principal: session.user.id,
   };
 
   let raw: Record<string, unknown> = {};

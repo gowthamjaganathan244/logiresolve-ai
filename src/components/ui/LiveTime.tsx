@@ -14,6 +14,7 @@ export function Since({ since, className }: { since: string | number; className?
 /** SLA countdown, or Met/Missed once resolved. */
 export function SlaText({ sla }: { sla: CaseSla }) {
   const now = useNow();
+  if (sla.untracked) return <span className="faint">Not tracked</span>;
   if (sla.state === 'MET' || sla.state === 'MISSED') return <StatusPill kind="sla" value={sla.state} />;
   const left = now ? Date.parse(sla.dueAt) - now : sla.msLeft;
   const state = left < 0 ? 'BREACHED' : left < 2 * 36e5 ? 'DUE_SOON' : 'ON_TRACK';

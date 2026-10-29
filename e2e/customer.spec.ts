@@ -21,7 +21,7 @@ test('customer opens an investigation and operations sees C-83921', async ({ pag
   await asRole(context, 'customer');
   await page.goto('/track/AU938472');
   await settled(page);
-  await expect(page.getByText('No tracking movement for 31 hours')).toBeVisible();
+  await expect(page.getByText('No tracking update for 31 hours')).toBeVisible();
   await page.getByRole('button', { name: 'Check this for me' }).click();
   await expect(page.getByText('Express shipment with no scan for over 24 hours')).toBeVisible();
   await expect(page.getByText('rule-based demo response')).toBeVisible();

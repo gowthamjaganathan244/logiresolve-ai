@@ -94,11 +94,11 @@ for a demo but is why live mode uses DynamoDB.
 
 ## Live mode
 
-Set `NEXT_PUBLIC_APP_MODE=live` and the server-only variables in `.env.example`. The same pages and client run
-unchanged; `LiveBackend` forwards each registry endpoint to `LOGIRESOLVE_API_BASE_URL` with the user's access token,
-request ID and idempotency key. Missing configuration returns `NOT_CONFIGURED`; a missing session returns
-`UNAUTHENTICATED`. Demo controls are disabled. Still to build for live mode: Cognito sign-in routes, the AWS backend
-itself, and Connect Streams in the agent workspace (see the roadmap).
+Set `NEXT_PUBLIC_APP_MODE=live` plus the server-only values in `.env.example`. Sign-in is Amazon Cognito (SRP on the
+server, sealed HttpOnly session cookies, refresh in `src/proxy.ts`). The BFF sends the eight customer endpoints to the
+deployed API Gateway with the user's ID token (`LiveBackend`, no fallback); staff screens use labelled demonstration
+data; customer features without an AWS API return `NOT_CONFIGURED`. Demo controls are disabled. Details and
+verification status: [LIVE_INTEGRATION.md](LIVE_INTEGRATION.md).
 
 ## Rendering and performance
 

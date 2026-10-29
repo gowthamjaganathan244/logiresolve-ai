@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { StatusPill } from '@/components/ui/Pill';
-import { EmptyState } from '@/components/ui/States';
+import { Pill, StatusPill } from '@/components/ui/Pill';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { EmptyState, errorCode } from '@/components/ui/States';
 import { useNow } from '@/hooks/useNow';
 import { svcName } from '@/lib/domain/shipments';
+import { statusMap } from '@/lib/domain/status-maps';
 import type { ShipmentView, TrackingEvent } from '@/lib/domain/types';
 import { fmt, tzAbbr } from '@/lib/utilities/time';
 
@@ -16,6 +18,17 @@ function useGrow(target: number) {
     return () => cancelAnimationFrame(r);
   }, [target]);
   return v;
+}
+
+const NOT_PROVIDED = <span className="faint">Not provided</span>;
+const missing = (s: ShipmentView, f: NonNullable<ShipmentView['unavailable']>[number]) => !!s.unavailable?.includes(f);
+const humanStatus = (v: string) => v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, ' ');
+
+/** Live mode shows the backend's own status wording; demo mode uses the prototype's labels. */
+export function ShipmentStatusPill({ s }: { s: ShipmentView }) {
+  if (s.backendStatus && !(s.backendStatus in statusMap.ship))
+    return <Pill label={humanStatus(s.backendStatus)} tone={statusMap.ship[s.status].tone} />;
+  return <StatusPill kind="ship" value={s.status} />;
 }
 
 export function ShipmentSummaryCard({ s }: { s: ShipmentView }) {
@@ -39,8 +52,8 @@ export function ShipmentSummaryCard({ s }: { s: ShipmentView }) {
           </h1>
         </div>
         <div className="row">
-          {s.scanGap.level === 'breach' && <span className="pill warn">Not moving</span>}
-          <StatusPill kind="ship" value={s.status} />
+          {s.scanGap.level === 'breach' && <span className="pill warn">No recent scan</span>}
+          <ShipmentStatusPill s={s} />
         </div>
       </div>
       <div className="route" aria-label={`Route ${s.origin} to ${s.destination}`}>
@@ -63,7 +76,7 @@ export function ShipmentSummaryCard({ s }: { s: ShipmentView }) {
       <dl className="kv">
         <div>
           <dt>Expected</dt>
-          <dd>{fmt.d(s.expectedDelivery)}</dd>
+          <dd>{missing(s, 'expectedDelivery') ? NOT_PROVIDED : fmt.d(s.expectedDelivery)}</dd>
         </div>
         <div>
           <dt>Service</dt>
@@ -71,12 +84,18 @@ export function ShipmentSummaryCard({ s }: { s: ShipmentView }) {
         </div>
         <div>
           <dt>Last scan</dt>
-          <dd className="num">{fmt.dtShort(s.lastScanAt)}</dd>
+          <dd className="num">{missing(s, 'lastScanAt') ? NOT_PROVIDED : fmt.dtShort(s.lastScanAt)}</dd>
         </div>
         <div>
           <dt>Parcel</dt>
           <dd className="num">
-            {s.pieces} × {s.weightKg} kg
+            {missing(s, 'parcel') ? (
+              NOT_PROVIDED
+            ) : (
+              <>
+                {s.pieces} × {s.weightKg} kg
+              </>
+            )}
           </dd>
         </div>
       </dl>
@@ -120,15 +139,17 @@ export function ExceptionAlert({ s }: { s: ShipmentView }) {
   const pc = (h: number) => `${Math.min(100, (h / max) * 100)}%`;
   const grown = useGrow(Math.min(100, (g.hours / max) * 100));
   if (!e) return null;
+  // Live mode may not provide every date; never format a missing one.
+  const due = s.expectedDelivery ? fmt.d(s.expectedDelivery) : 'the expected date';
   const copy: Record<string, [string, string]> = {
     SCAN_GAP: [
-      `No tracking movement for ${g.hours} hours`,
-      `Last scanned at ${s.lastLocation} on ${fmt.dt(s.lastScanAt)}. ${svcName(s)} parcels are checked after ${g.thresholdHours} hours without a scan.`,
+      `No tracking update for ${g.hours} hours`,
+      `Last scanned${missing(s, 'lastLocation') ? '' : ` at ${s.lastLocation}`}${s.lastScanAt ? ` on ${fmt.dt(s.lastScanAt)}` : ''}. ${missing(s, 'service') ? `No service level is recorded, so the ${g.thresholdHours}-hour Standard check applies` : `${svcName(s)} parcels are checked after ${g.thresholdHours} hours without a scan`}.`,
     ],
-    CARRIER: [e.title, `${e.detail}. Your parcel may arrive later than ${fmt.d(s.expectedDelivery)}.`],
+    CARRIER: [e.title, `${e.detail}. Your parcel may arrive later than ${due}.`],
     ATTEMPT: ['We missed you', 'A delivery was attempted. You can book one free redelivery.'],
     ADDRESS: ['Your delivery address needs attention', `${e.title}. Update it before the parcel is out for delivery.`],
-    PAST_DUE: ['Running late', `This parcel was due on ${fmt.d(s.expectedDelivery)}.`],
+    PAST_DUE: ['Running late', `This parcel was due on ${due}.`],
   };
   const [h, p] = copy[e.kind] ?? [e.title, e.detail];
   return (
@@ -149,7 +170,7 @@ export function ExceptionAlert({ s }: { s: ShipmentView }) {
               <span style={{ left: 0, transform: 'none' }}>0h</span>
               <span style={{ left: pc(g.thresholdHours) }}>{g.thresholdHours}h limit</span>
               <span style={{ left: pc(g.hours), color: 'var(--warn)', fontWeight: 600 }}>{g.hours}h</span>
-              <span style={{ left: '100%', transform: 'translateX(-100%)' }}>{max}h</span>
+              {g.hours < max * 0.85 && <span style={{ left: '100%', transform: 'translateX(-100%)' }}>{max}h</span>}
             </div>
           </div>
         )}
@@ -158,17 +179,59 @@ export function ExceptionAlert({ s }: { s: ShipmentView }) {
   );
 }
 
-export function TrackingTimeline({ s, events }: { s: ShipmentView; events: TrackingEvent[] }) {
+/**
+ * Tracking history with its own states, so the timeline never claims "no scans" when the request
+ * failed or was refused: loading (skeleton), access denied, not connected, failed (with retry), a
+ * genuinely empty history, or the events newest first.
+ */
+export function TrackingTimeline({
+  s,
+  events,
+  error,
+  onRetry,
+}: {
+  s: ShipmentView;
+  events?: TrackingEvent[];
+  error?: unknown;
+  onRetry?: () => void;
+}) {
   const now = useNow();
+  const code = error ? errorCode(error) : null;
   return (
-    <section className="card rise" aria-labelledby="tl-h">
+    <section className="card rise" aria-labelledby="tl-h" aria-busy={!events && !error}>
       <div className="card-head">
         <h2 id="tl-h">Tracking history</h2>
         <span className="muted" style={{ fontSize: 12.5 }}>
-          Times in {tzAbbr(s.lastScanAt)}
+          Times in {tzAbbr(s.lastScanAt || events?.find((e) => e.at)?.at || now || 0)}
         </span>
       </div>
-      {events.length ? (
+      {error ? (
+        code === 'FORBIDDEN' || code === 'UNAUTHENTICATED' ? (
+          <EmptyState icon="lock" title="No access to this tracking history" body={(error as Error).message} />
+        ) : code === 'NOT_CONFIGURED' ? (
+          <EmptyState icon="lock" title="Tracking history not connected" body={(error as Error).message} />
+        ) : (
+          <EmptyState
+            icon="alert"
+            title="Tracking history unavailable"
+            body="We couldn’t load the scans for this shipment. Nothing is wrong with your parcel because of this."
+            action={
+              onRetry ? (
+                <button className="btn btn-sm" type="button" onClick={onRetry}>
+                  <Icon name="redo" />
+                  Try again
+                </button>
+              ) : null
+            }
+          />
+        )
+      ) : !events ? (
+        <div className="card-pad stack" style={{ gap: 12 }} aria-label="Loading tracking history">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} h={34} />
+          ))}
+        </div>
+      ) : events.length ? (
         <ol className="timeline">
           {s.scanGap.level === 'breach' && (
             <li className="tl gapnote">
@@ -179,26 +242,35 @@ export function TrackingTimeline({ s, events }: { s: ShipmentView; events: Track
               <div className="dot" />
               <div className="what">
                 <h4>No new scan for {s.scanGap.hours} hours</h4>
-                <p>Waiting for the next scan at {s.lastLocation}</p>
+                <p>
+                  {missing(s, 'lastLocation') ? 'Waiting for the next scan' : `Last scanned at ${s.lastLocation}`}. This is a gap in scans,
+                  not confirmation that the parcel has stopped.
+                </p>
               </div>
             </li>
           )}
           {events.map((e, i) => (
             <li key={`${e.at}-${i}`} className={`tl${i === 0 ? ' current' : ''}`}>
               <div className="when">
-                <b>{fmt.dShort(e.at)}</b>
-                {fmt.t(e.at)}
+                {e.at ? (
+                  <>
+                    <b>{fmt.dShort(e.at)}</b>
+                    {fmt.t(e.at)}
+                  </>
+                ) : (
+                  <span className="faint">Time not recorded</span>
+                )}
               </div>
               <div className="dot" />
               <div className="what">
                 <h4>{e.title}</h4>
-                <p>{e.location}</p>
+                {e.location && <p>{e.location}</p>}
               </div>
             </li>
           ))}
         </ol>
       ) : (
-        <EmptyState title="No scans yet" body="Tracking starts when the parcel is collected." />
+        <EmptyState title="No tracking scans recorded yet" body="Scans appear here once the carrier records them." />
       )}
     </section>
   );
@@ -206,7 +278,7 @@ export function TrackingTimeline({ s, events }: { s: ShipmentView; events: Track
 
 export function NeedHelpCard({ s, onAsk }: { s: ShipmentView; onAsk: (q: string) => void }) {
   const acts: [IconName, string, string, string][] = [];
-  if (s.scanGap.level === 'breach') acts.push(['search', 'Why isn’t it moving?', 'Check the delay', 'Why hasn’t my parcel moved?']);
+  if (s.scanGap.level === 'breach') acts.push(['search', 'Why no tracking update?', 'Check the delay', 'Why hasn’t my tracking updated?']);
   else if (s.status !== 'DELIVERED' && s.status !== 'RETURNED')
     acts.push(['clock', 'Is it on time?', 'Check status', 'Is my parcel on time?']);
   if (s.status === 'DELIVERY_ATTEMPTED')

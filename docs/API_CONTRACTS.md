@@ -8,8 +8,11 @@ Every screen talks to one HTTP API through `src/lib/api/client.ts`. The same reg
 - the **demo backend** (in-memory, `src/lib/server/demo/`), and
 - the **live backend** (`src/lib/server/live/live-backend.ts`), which forwards the same path to API Gateway.
 
-So the API Gateway routes in production are the paths below, unchanged. Response types are in
-`Responses` in `contracts.ts`; domain types are in `src/lib/domain/types.ts`.
+These are the app's own paths (`/api/v1/...`). The API that is actually deployed in AWS uses different paths for
+the eight endpoints it implements; `LiveBackend` maps them (table in
+[LIVE_INTEGRATION.md §5](LIVE_INTEGRATION.md#5-api-route-contracts-browser--bff--aws)). Response types are in
+`Responses` in `contracts.ts`; domain types are in `src/lib/domain/types.ts`. Case IDs are `C-83921` (demo) or
+`LR-a45e90e6c95e` (AWS).
 
 ## Envelope
 
@@ -62,6 +65,9 @@ So the API Gateway routes in production are the paths below, unchanged. Response
 | 8 | `getAnalytics` | GET | `/metrics/analytics` | `analytics.view` |  | lr-metrics | Lambda metrics · DynamoDB aggregates |
 | 9 | `sendAssistantMessage` | POST | `/assistant/messages` | customer-facing |  | lr-assistant-proxy | Bedrock AgentCore Runtime · Gateway tools · Knowledge Base · Guardrails · Memory |
 | 10 | `createInvestigation` | POST | `/cases` | customer-facing | yes | lr-cases | Lambda cases · EventBridge CaseOpened |
+| 10a | `getCaseSummary` | GET | `/cases/{caseId}/summary` | customer-facing (owner) |  | logiresolve-dev-cases | AWS `GET /cases/{caseId}` |
+| 10b | `requestCaseRedelivery` | POST | `/cases/{caseId}/redelivery-request` | customer-facing (owner) | yes | logiresolve-dev-cases | AWS `POST /cases/{caseId}/redelivery` (request only) |
+| 10c | `requestCaseEscalation` | POST | `/cases/{caseId}/escalation-request` | customer-facing (owner) | yes | logiresolve-dev-cases | AWS `POST /cases/{caseId}/escalate` (request only) |
 | 11 | `reportDamage` | POST | `/shipments/{shipmentId}/damage-reports` | customer-facing | yes | lr-cases | Lambda cases · S3 evidence (presigned) |
 | 12 | `requestRedelivery` | POST | `/shipments/{shipmentId}/redelivery` | customer-facing | yes | lr-shipment-actions | Lambda shipment-actions · carrier booking API |
 | 13 | `requestAddressChange` | POST | `/shipments/{shipmentId}/address-change` | customer-facing | yes | lr-shipment-actions | Lambda shipment-actions · approval task |
@@ -108,6 +114,9 @@ Fields marked `?` are optional. Tracking numbers are normalised to upper case (`
 | `getAnalytics` | `days?(1–7) depot? type?` | `AnalyticsData` | FORBIDDEN | n/a |
 | `sendAssistantMessage` | `shipmentId message(≤300) sessionId? caseId?` | `AssistantResponse` (summary, facts, policy, retrieval, guardrail, memory, proposedAction?) | VALIDATION | n/a (no side effects) |
 | `createInvestigation` | `shipmentId type? reason? verification?` | `{ caseId, nextUpdateBy, priority, existing }` | CONFLICT (not eligible), VALIDATION (postcode), RATE_LIMITED | required; returns existing open case instead of duplicating |
+| `getCaseSummary` | `caseId` | `CustomerCase` (status label, request flags, `canRequestRedelivery`, `canRequestEscalation`, milestones) | NOT_FOUND (also for other customers' cases in demo), FORBIDDEN (AWS) | n/a |
+| `requestCaseRedelivery` | `caseId note?` | `CaseRequestResult` | CONFLICT (already requested or closed) | required |
+| `requestCaseEscalation` | `caseId note?` | `CaseRequestResult` | CONFLICT (already requested, escalated or closed) | required |
 | `reportDamage` | `shipmentId description? photos[{name,type,sizeKb}](≤5) verification?` | `{ caseId, nextUpdateBy, existing, photos }` | CONFLICT (not delivered) | required |
 | `requestRedelivery` | `shipmentId date(YYYY-MM-DD or COLLECT) caseId? verification?` | `{ caseId, reference, date, until? }` | CONFLICT (no attempt), VALIDATION (date not offered) | required |
 | `requestAddressChange` | `shipmentId unit? line? suburb? postcode? verification?` | `{ caseId, nextUpdateBy }` | CONFLICT (out for delivery) | required |

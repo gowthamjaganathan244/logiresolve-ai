@@ -52,12 +52,14 @@ export const statusMap = {
     ATTEMPTED: { label: 'Attempted', tone: '' },
     DELIVERED: { label: 'Delivered', tone: 'ok' },
     RETURNED: { label: 'Returned', tone: '' },
+    UNKNOWN: { label: 'Not assessed', tone: '' },
   }),
   carrier: m({
     OK: { label: 'Operating normally', tone: 'ok' },
     CONGESTION: { label: 'Depot congestion', tone: 'warn' },
     WEATHER_HOLD: { label: 'Weather hold', tone: 'warn' },
     FEED_DELAYED: { label: 'Feed delayed', tone: '' },
+    NOT_CONNECTED: { label: 'No carrier feed', tone: '' },
   }),
   contact: m({
     QUEUED: { label: 'In queue', tone: 'warn' },

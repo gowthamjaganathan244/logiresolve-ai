@@ -95,6 +95,7 @@ export function StateFor({ error, what = 'this page', onRetry }: { error: unknow
   if (e.code === 'FORBIDDEN') return <DeniedState body={e.message} />;
   if (e.code === 'UNAUTHENTICATED') return <DeniedState body={e.message} />;
   if (e.code === 'TIMEOUT') return <TimeoutState body={e.message} onRetry={onRetry} />;
+  if (e.code === 'NOT_CONFIGURED') return <EmptyState icon="lock" title="Not connected" body={e.message} />;
   if (e.code === 'NOT_FOUND')
     return (
       <div className="state">

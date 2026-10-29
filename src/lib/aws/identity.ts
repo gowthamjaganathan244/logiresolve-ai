@@ -13,6 +13,17 @@ export const COGNITO_GROUP_TO_ROLE: Record<string, Role> = {
 };
 /** Highest privilege wins when a user is in several groups. */
 const RANK: Role[] = ['customer', 'agent', 'lead', 'admin'];
+/** Every role the user's Cognito groups grant, lowest privilege first. */
+export function rolesFromGroups(groups: string[] | undefined): Role[] {
+  const set = new Set((groups ?? []).map((g) => COGNITO_GROUP_TO_ROLE[g]).filter((r): r is Role => !!r));
+  return RANK.filter((r) => set.has(r));
+}
+export const ROLE_GROUP: Record<Role, string> = {
+  customer: 'logiresolve-customers',
+  agent: 'logiresolve-support-agents',
+  lead: 'logiresolve-operations-leads',
+  admin: 'logiresolve-administrators',
+};
 export function roleFromGroups(groups: string[] | undefined): Role | null {
   const roles = (groups ?? []).map((g) => COGNITO_GROUP_TO_ROLE[g]).filter((r): r is Role => !!r);
   return roles.sort((a, b) => RANK.indexOf(b) - RANK.indexOf(a))[0] ?? null;

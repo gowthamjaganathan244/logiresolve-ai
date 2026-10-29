@@ -10,7 +10,12 @@ This is the single plan for turning LogiResolve AI from demonstration mode into 
 6. [Frontend changes for live mode](#6-frontend-changes-for-live-mode)
 
 Per-service AWS settings (names, IAM, cost, verification) are in [AWS_INTEGRATION_REQUIREMENTS.md](AWS_INTEGRATION_REQUIREMENTS.md).
-Endpoint shapes are in [API_CONTRACTS.md](API_CONTRACTS.md). Nothing described here has been created in AWS yet.
+Endpoint shapes are in [API_CONTRACTS.md](API_CONTRACTS.md).
+
+> **This is a blueprint, not the deployed system.** What actually runs in AWS (8 API routes, 4 Lambdas, DynamoDB,
+> Cognito, AgentCore with a Knowledge Base) and how the app connects to it is in [LIVE_INTEGRATION.md](LIVE_INTEGRATION.md).
+> The remaining 31 blueprint endpoints, the edge tier (CloudFront, WAF, Route 53), Connect, SES, S3 evidence and
+> EventBridge are not deployed.
 
 ---
 
