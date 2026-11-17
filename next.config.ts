@@ -27,6 +27,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  experimental: { agentUpgrade: 'security' },
   // Lets the live-mode browser tests build alongside the default (demo) build.
   distDir: process.env.NEXT_DIST_DIR || '.next',
   reactStrictMode: true,
