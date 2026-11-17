@@ -152,7 +152,7 @@ export class LiveBackend implements Backend {
       backendMsg && backendMsg.length <= 200 && r.status < 500 && !/unauthori[sz]ed|forbidden|token/i.test(backendMsg) ? backendMsg : '';
     switch (code) {
       case 'UNAUTHENTICATED':
-        return fail(code, 'Your session has expired. Sign in again.');
+        return fail(code, 'The LogiResolve API rejected your sign-in. Sign in again, or contact support if this continues.');
       case 'FORBIDDEN':
         return fail(
           code,
