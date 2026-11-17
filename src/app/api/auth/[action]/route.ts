@@ -169,11 +169,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
         try {
           await forgotPassword(cfg, b.email);
         } catch (e) {
-          // Don't reveal whether the account exists; only throttling is reported.
-          if (friendlyAuthError(e).status === 429) throw e;
+          // Don't reveal whether the account exists, but never claim delivery during a service outage.
+          const failure = friendlyAuthError(e);
+          if (failure.status === 429 || failure.status === 503) throw e;
         }
         authLog('forgot-requested');
-        return json({ ok: true, step: 'code-sent', message: 'If that email has an account, we’ve sent a reset code to it.' });
+        return json({ ok: true, step: 'code-sent', message: 'If that email has an account eligible for recovery, a reset code will be sent.' });
       }
       case 'reset': {
         const b = parsed.data as z.infer<typeof bodies.reset>;
