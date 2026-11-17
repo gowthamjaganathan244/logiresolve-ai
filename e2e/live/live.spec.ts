@@ -313,7 +313,7 @@ test.describe('customer', () => {
   test('cannot see another customer’s shipment or case', async ({ page }) => {
     await signIn(page, 'customer@example.test', PW.customer, '/track/AU938999');
     await expect(page).toHaveURL(/\/track\/AU938999$/);
-    await expect(alert(page)).toContainText('isn’t linked to your account');
+    await expect(alert(page)).toContainText('The service denied access to this shipment');
     const r = await page.request.get('/api/v1/cases/LR-0th3rcu5t0m/summary');
     expect(r.status()).toBe(403);
     await page.goto('/ops');
@@ -532,6 +532,14 @@ test.describe('staff', () => {
     await page.getByRole('button', { name: /account menu/ }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login\?reason=signed-out/);
+  });
+
+  test('a multi-role user chooses the customer role before returning to tracking', async ({ page }) => {
+    await signIn(page, 'all@example.test', PW.all, '/track/AU938472');
+    await expect(page.getByRole('group', { name: 'Your roles' }).getByRole('button')).toHaveCount(4);
+    await chooseRole(page, 'Customer');
+    await expect(page).toHaveURL(/\/track\/AU938472$/);
+    await expect(page.getByRole('heading', { name: 'Your cases' })).toBeVisible();
   });
 
   test('admin signs in with MFA as Administrator; sign out from the profile menu', async ({ page }) => {
