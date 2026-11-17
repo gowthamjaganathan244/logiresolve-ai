@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { authConfig, safeNext } from '@/lib/auth/config';
-import { refresh } from '@/lib/auth/cognito';
+import { CognitoError, refresh } from '@/lib/auth/cognito';
+import { tokenExp } from '@/lib/auth/tokens';
 import { COOKIE_OPTS, clearSession, needsRefresh, readSession, writeSession } from '@/lib/auth/live-session';
 import type { CookieWrite } from '@/lib/auth/seal';
 import { rolesFromGroups } from '@/lib/aws/identity';
@@ -44,17 +45,33 @@ export async function proxy(req: NextRequest) {
   let stored = readSession(cfg, get);
   const writes: CookieWrite[] = [];
   let reason: string | null = hadCookie && !stored ? 'expired' : null;
-  if (stored && needsRefresh(stored)) {
+  // Authentication endpoints handle their own sessions; in particular, logout must always be able to clear cookies.
+  if (stored && !path.startsWith('/api/auth/') && needsRefresh(stored)) {
     try {
       const tokens = await refresh(cfg, stored.refreshToken);
       writes.push(...writeSession(cfg, tokens, stored.absExp, stored.activeRole));
       stored = { ...stored, ...tokens };
-    } catch {
-      stored = null;
-      reason = 'expired';
+    } catch (error) {
+      // Log only the error category, never the token or the provider's message.
+      const category = error instanceof CognitoError && /^[A-Za-z0-9_]{1,80}$/.test(error.type) ? error.type : 'UnknownError';
+      console.warn(JSON.stringify({ level: 'warn', msg: 'cognito-refresh-failed', type: category }));
+      if (error instanceof CognitoError && error.type === 'NotAuthorizedException') {
+        stored = null;
+        reason = 'expired';
+      } else if (tokenExp(stored.idToken) * 1000 <= Date.now()) {
+        // Preserve the sealed cookie for a retry. Downstream routes still verify every token.
+        const message = 'Sign-in is temporarily unavailable. Please try again shortly.';
+        const response = path.startsWith('/api/')
+          ? NextResponse.json({ ok: false, error: { code: 'UNAVAILABLE', message, retryable: true } }, { status: 503 })
+          : new NextResponse(message, { status: 503 });
+        response.headers.set('cache-control', 'private, no-store');
+        response.headers.set('retry-after', '30');
+        return response;
+      }
     }
   }
-  if (!stored && hadCookie) writes.push(...clearSession());
+  // Auth handlers own their cookie writes; clearing here can overwrite a new login session.
+  if (!stored && hadCookie && !path.startsWith('/api/auth/')) writes.push(...clearSession());
 
   let res: NextResponse;
   if (!stored && isPage(path) && !PUBLIC_PAGES.test(path)) {
