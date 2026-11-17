@@ -141,7 +141,7 @@ export class LiveBackend implements Backend {
   }
 
   /** Turns a non-2xx reply into an ApiFailure with a message that's safe to show. */
-  private failure(r: Reply, ctx: RequestContext, what: string): never {
+  private failure(r: Reply, _ctx: RequestContext, what: string): never {
     const code = codeForStatus(r.status);
     const raw = r.body as { message?: unknown; error?: unknown };
     // API Gateway's answer for a route that doesn't exist.
@@ -154,12 +154,7 @@ export class LiveBackend implements Backend {
       case 'UNAUTHENTICATED':
         return fail(code, 'The LogiResolve API rejected your sign-in. Sign in again, or contact support if this continues.');
       case 'FORBIDDEN':
-        return fail(
-          code,
-          ctx.role === 'customer'
-            ? `You don’t have access to this ${what}. It isn’t linked to your account.`
-            : `Your Cognito groups don’t allow access to this ${what}.`,
-        );
+        return fail(code, `The service denied access to this ${what}. Check your account access or contact support.`);
       case 'NOT_FOUND':
         return fail(code, safe || `We couldn’t find that ${what}.`);
       case 'CONFLICT':
@@ -208,7 +203,8 @@ export class LiveBackend implements Backend {
     };
     // A detail route that isn't deployed answers 403 "Missing Authentication Token" (or 404). Then the
     // group-checked list routes are used instead, so nothing bypasses the staff Lambda's checks.
-    const missingRoute = (r: Reply) => r.status === 404 || r.status === 403;
+    const missingRoute = (r: Reply) =>
+      r.status === 404 || (r.status === 403 && (r.body as { message?: unknown })?.message === 'Missing Authentication Token');
     const staffBundle = async (id: string) => {
       const r = await this.request(ctx, 'GET', `/staff/shipments/${enc(id)}`);
       if (r.status < 300) {
@@ -283,7 +279,7 @@ export class LiveBackend implements Backend {
         ]);
         const problem =
           summary.status >= 300
-            ? `GET /staff/summary returned HTTP ${summary.status}${summary.status === 403 ? ' (the staff Lambda refused your Cognito groups)' : ''}, so the counts below come from the case and shipment lists.`
+            ? `GET /staff/summary returned HTTP ${summary.status}${summary.status === 403 ? ' (access was denied)' : ''}, so the counts below come from the case and shipment lists.`
             : undefined;
         return map(() => staffMetrics(cases, ships, clock.now(), problem ? undefined : summary.body, problem));
       }

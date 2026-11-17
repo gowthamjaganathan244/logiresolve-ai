@@ -164,17 +164,17 @@ describe('LiveBackend (deployed AWS API adapter)', () => {
     expect(await code(b(401, { message: 'Unauthorized' }).handle('getShipment', { shipmentId: 'AU938472' }, ctx()))).toBe(
       'UNAUTHENTICATED: The LogiResolve API rejected your sign-in. Sign in again, or contact support if this continues.',
     );
-    expect(await code(b(403).handle('getShipment', { shipmentId: 'AU938472' }, ctx()))).toMatch(
-      /^FORBIDDEN: You don’t have access to this shipment/,
+    expect(await code(b(403).handle('getShipment', { shipmentId: 'AU938472' }, ctx()))).toBe(
+      'FORBIDDEN: The service denied access to this shipment. Check your account access or contact support.',
     );
-    // A refused detail route falls back to the list routes, which check the groups again: still FORBIDDEN.
+    // A refused detail route must not fall back to a list route.
     const denied = { status: 403, body: { message: 'Staff access only' } };
-    const staff403 = new LiveBackend(
-      fake({ 'GET /staff/shipments/AU938472': denied, 'GET /staff/shipments': denied, 'GET /staff/cases': denied }).impl,
-    );
+    const staffCalls = fake({ 'GET /staff/shipments/AU938472': denied, 'GET /staff/shipments': denied, 'GET /staff/cases': denied });
+    const staff403 = new LiveBackend(staffCalls.impl);
     expect(await code(staff403.handle('getShipment', { shipmentId: 'AU938472' }, ctx({ role: 'agent' })))).toBe(
-      'FORBIDDEN: Your Cognito groups don’t allow access to this shipment list.',
+      'FORBIDDEN: The service denied access to this shipment. Check your account access or contact support.',
     );
+    expect(staffCalls.calls.map((c) => c.url)).toEqual(['/staff/shipments/AU938472']);
     expect(await code(b(404, {}).handle('getShipment', { shipmentId: 'AU938472' }, ctx()))).toBe(
       'NOT_FOUND: We couldn’t find that shipment.',
     );

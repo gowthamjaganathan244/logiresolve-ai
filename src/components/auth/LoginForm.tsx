@@ -101,8 +101,8 @@ export function LoginForm({ next, notice }: { next: string; notice?: { tone: 'in
   };
   const after = (r: AuthReply) => {
     if (r.step === 'done') announceSessionChange();
-    // Several verified roles and no page to return to: let the person choose where to start.
-    if (r.step === 'done' && (r.roles?.length ?? 0) > 1 && !next) setView({ step: 'choose', roles: r.roles!, next: r.next ?? '/' });
+    // Multi-role accounts choose their active role even when returning to a requested page.
+    if (r.step === 'done' && (r.roles?.length ?? 0) > 1) setView({ step: 'choose', roles: r.roles!, next: r.next ?? '/' });
     else if (r.step === 'done') window.location.assign(r.next ?? '/');
     else if (r.step === 'challenge' && r.challenge) setView({ step: 'challenge', challenge: r.challenge });
   };
@@ -146,7 +146,7 @@ export function LoginForm({ next, notice }: { next: string; notice?: { tone: 'in
   const choose = (r: Role, current: View & { step: 'choose' }) =>
     void run('role', { role: r }, (res) => {
       announceSessionChange();
-      window.location.assign(res.next ?? current.next);
+      window.location.assign(next || res.next || current.next);
     });
 
   const title =
