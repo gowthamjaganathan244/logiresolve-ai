@@ -72,6 +72,9 @@ export async function call<N extends EndpointName>(name: N, params: Params<N>, o
       body: def.method === 'GET' ? undefined : JSON.stringify(rest),
     });
     const body = (await res.json().catch(() => null)) as (ApiResult<Response<N>> & { meta?: ResultMeta }) | null;
+    if (res.status === 401 && res.headers.get('x-logiresolve-session') === 'expired' && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('logiresolve-session-expired'));
+    }
     if (body?.meta?.now) clock.sync(body.meta.now);
     if (!body || typeof body !== 'object' || !('ok' in body)) {
       const code = codeForStatus(res.status);

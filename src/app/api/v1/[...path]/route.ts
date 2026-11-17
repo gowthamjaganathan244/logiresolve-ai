@@ -46,7 +46,11 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
     publicConfig.appMode === 'demo'
       ? sessionFromCookieValue(req.cookies.get(ROLE_COOKIE)?.value)
       : await liveSession((n) => req.cookies.get(n)?.value);
-  if (!session) return respond(endpoint, (m) => err('UNAUTHENTICATED', 'Sign in to continue.', m));
+  if (!session) {
+    const res = respond(endpoint, (m) => err('UNAUTHENTICATED', 'Sign in to continue.', m));
+    res.headers.set('x-logiresolve-session', 'expired');
+    return res;
+  }
   if (route === 'unavailable')
     return respond(
       endpoint,
