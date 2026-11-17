@@ -10,6 +10,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
 import { ROLES } from '@/lib/domain/roles';
 import type { Role } from '@/lib/domain/types';
+import { announceSessionChange } from '@/lib/auth/session-events';
 
 const ROLE_HINT: Record<Role, string> = {
   customer: 'Track your parcels and get help',
@@ -99,6 +100,7 @@ export function LoginForm({ next, notice }: { next: string; notice?: { tone: 'in
     onOk(r);
   };
   const after = (r: AuthReply) => {
+    if (r.step === 'done') announceSessionChange();
     // Several verified roles and no page to return to: let the person choose where to start.
     if (r.step === 'done' && (r.roles?.length ?? 0) > 1 && !next) setView({ step: 'choose', roles: r.roles!, next: r.next ?? '/' });
     else if (r.step === 'done') window.location.assign(r.next ?? '/');
@@ -142,7 +144,10 @@ export function LoginForm({ next, notice }: { next: string; notice?: { tone: 'in
   };
 
   const choose = (r: Role, current: View & { step: 'choose' }) =>
-    void run('role', { role: r }, (res) => window.location.assign(res.next ?? current.next));
+    void run('role', { role: r }, (res) => {
+      announceSessionChange();
+      window.location.assign(res.next ?? current.next);
+    });
 
   const title =
     view.step === 'choose'

@@ -360,6 +360,32 @@ test.describe('customer', () => {
     await expect(page).toHaveURL(/\/login\?next=.*reason=expired/);
   });
 
+  test('an expired session after page load redirects to login and preserves the tracking destination', async ({ page, context }) => {
+    await signIn(page, 'customer@example.test', PW.customer, '/track/AU938472');
+    await expect(page.getByRole('heading', { name: 'AU938472' })).toBeVisible();
+    await context.clearCookies();
+    await page.getByPlaceholder('Ask about this shipment').fill('Where is my parcel?');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Ftrack%2FAU938472&reason=expired/);
+    await expect(page.getByRole('button', { name: /account menu/ })).toHaveCount(0);
+    await page.getByLabel('Email').fill('customer@example.test');
+    await page.getByLabel('Password', { exact: true }).fill(PW.customer);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/track\/AU938472$/);
+    await expect(page.getByRole('heading', { name: 'AU938472' })).toBeVisible();
+  });
+
+  test('signing out in another tab updates the current tab', async ({ page, context }) => {
+    await signIn(page, 'customer@example.test', PW.customer, '/track/AU938472');
+    await expect(page.getByRole('heading', { name: 'AU938472' })).toBeVisible();
+    const other = await context.newPage();
+    await other.goto('/track/AU938472');
+    await other.getByRole('button', { name: /account menu/ }).click();
+    await other.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Ftrack%2FAU938472/);
+    await expect(page.getByRole('button', { name: /account menu/ })).toHaveCount(0);
+  });
+
   test('works at phone width without horizontal scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/login');

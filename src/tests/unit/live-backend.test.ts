@@ -162,7 +162,7 @@ describe('LiveBackend (deployed AWS API adapter)', () => {
       'VALIDATION: shipmentId is invalid',
     );
     expect(await code(b(401, { message: 'Unauthorized' }).handle('getShipment', { shipmentId: 'AU938472' }, ctx()))).toBe(
-      'UNAUTHENTICATED: Your session has expired. Sign in again.',
+      'UNAUTHENTICATED: The LogiResolve API rejected your sign-in. Sign in again, or contact support if this continues.',
     );
     expect(await code(b(403).handle('getShipment', { shipmentId: 'AU938472' }, ctx()))).toMatch(
       /^FORBIDDEN: You don’t have access to this shipment/,

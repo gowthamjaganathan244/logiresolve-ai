@@ -8,7 +8,7 @@
  * Live mode: the role comes from Cognito groups and can't be switched; sign-out revokes the
  * refresh token on the server and clears the session cookies.
  */
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ROLES, hasPerm, type DemoUser, type Permission } from '@/lib/domain/roles';
@@ -18,6 +18,7 @@ import { isDemoMode } from '@/lib/configuration/public';
 import { toast } from '@/stores/toast-store';
 import { useUi } from '@/stores/ui-store';
 import { useAssistantStore } from '@/stores/assistant-store';
+import { announceSessionChange, SESSION_CHANGE_KEY } from '@/lib/auth/session-events';
 
 interface SessionValue {
   role: Role;
@@ -41,6 +42,35 @@ export function SessionProvider({ session, children }: { session: PublicSession;
   const [role, setRoleState] = useState<Role>(session.role);
   const router = useRouter();
   const qc = useQueryClient();
+  const leaving = useRef(false);
+  useEffect(() => {
+    if (isDemoMode()) return;
+    const clear = () => {
+      qc.clear();
+      useAssistantStore.getState().clear();
+      useUi.getState().resetForRole();
+    };
+    const expired = () => {
+      if (leaving.current) return;
+      leaving.current = true;
+      clear();
+      const next = window.location.pathname + window.location.search;
+      // Full navigation discards the old server-rendered session and all in-memory state.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`/login?next=${encodeURIComponent(next)}&reason=expired`);
+    };
+    const changed = (event: StorageEvent) => {
+      if (event.key !== SESSION_CHANGE_KEY) return;
+      clear();
+      window.location.reload();
+    };
+    window.addEventListener('logiresolve-session-expired', expired);
+    window.addEventListener('storage', changed);
+    return () => {
+      window.removeEventListener('logiresolve-session-expired', expired);
+      window.removeEventListener('storage', changed);
+    };
+  }, [qc]);
   const setRole = useCallback(
     (next: Role) => {
       if (!isDemoMode() || next === role) return;
@@ -56,13 +86,20 @@ export function SessionProvider({ session, children }: { session: PublicSession;
   );
   const signOut = useCallback(async () => {
     if (isDemoMode()) return;
+    leaving.current = true;
     const res = await fetch('/api/auth/logout', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-requested-with': 'logiresolve' },
       body: '{}',
     }).catch(() => null);
+    if (!res?.ok) {
+      leaving.current = false;
+      toast('Couldn’t sign out. Check your connection and try again.');
+      return;
+    }
     useAssistantStore.getState().clear();
     qc.clear();
+    announceSessionChange();
     const body = (await res?.json().catch(() => null)) as { next?: string } | null;
     // Full navigation so every server component re-renders without the session.
     window.location.assign(body?.next ?? '/login?reason=signed-out');
@@ -78,6 +115,7 @@ export function SessionProvider({ session, children }: { session: PublicSession;
       if (!res?.ok || !body?.ok) return body?.message ?? 'Couldn’t switch role.';
       useAssistantStore.getState().clear();
       qc.clear();
+      announceSessionChange();
       window.location.assign(body.next ?? '/');
       return null;
     },
